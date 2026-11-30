@@ -1,0 +1,7 @@
+{
+ "family": "nn",
+ "ids": [
+  "nn-gru-without-barbora",
+  "nn-tsmixer"
+ ]
+}

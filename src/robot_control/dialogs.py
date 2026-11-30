@@ -1,0 +1,370 @@
+"""dialogs.py -- the CALIBRATE window and the MODELS window."""
+from __future__ import annotations
+
+import os
+
+import numpy as np
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog,
+                               QHBoxLayout, QHeaderView, QLabel, QListWidget,
+                               QListWidgetItem, QPushButton, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout)
+
+BG, PANEL, TEXT, MUTED = "#14171c", "#1c2027", "#e6e9ee", "#8b94a3"
+STYLE = (f"QDialog,QWidget{{background:{BG};color:{TEXT};}}"
+         f"QLabel{{background:none;}}"
+         f"QPushButton{{background:#2a303b;border:0;border-radius:6px;padding:8px 16px;}}"
+         f"QPushButton:hover{{background:#353d4b;}}"
+         f"QPushButton:disabled{{color:#4b5563;background:#1f242c;}}")
+
+
+# =============================================================================
+#  CALIBRATION
+# =============================================================================
+class ChannelBars(QLabel):
+    """Live level of every channel; the REST limit is drawn while taking REST."""
+
+    def __init__(self):
+        super().__init__()
+        self.levels, self.limit, self.hold = None, None, None
+        self.setMinimumHeight(190)
+
+    def set(self, levels, limit, hold=None):
+        self.levels, self.limit, self.hold = levels, limit, hold
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.fillRect(self.rect(), QColor(PANEL))
+        lv = self.levels
+        n = 8 if lv is None else len(lv)
+        top = max(300.0, 1.15 * float(np.max(lv)) if lv is not None and len(lv) else 300.0,
+                  1.3 * (self.limit or 0))
+        W, H = self.width() - 20, self.height() - 34
+        bw = W / n
+        for k in range(n):
+            v = 0.0 if lv is None else float(lv[k])
+            x = 10 + k * bw
+            h = H * min(1.0, v / top)
+            over = self.limit is not None and v > self.limit
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#ef4444" if over else "#60a5fa"))
+            p.drawRoundedRect(QRectF(x + 6, 10 + H - h, bw - 12, h), 3, 3)
+            p.setPen(QColor(TEXT))
+            p.drawText(QRectF(x, 10 + H - h - 16, bw, 14), Qt.AlignHCenter, f"{v:.0f}")
+            p.setPen(QColor(MUTED))
+            p.drawText(QRectF(x, self.height() - 22, bw, 16), Qt.AlignHCenter, f"CH{k + 1}")
+        if self.limit:
+            y = 10 + H - H * min(1.0, self.limit / top)
+            pen = QPen(QColor("#f59e0b"), 1, Qt.DashLine)
+            p.setPen(pen)
+            p.drawLine(10, int(y), self.width() - 10, int(y))
+            p.drawText(14, int(y) - 3, f"REST limit {self.limit:.0f}")
+
+
+class CalibDialog(QDialog):
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWindowTitle("Calibrate the wearer")
+        self.setStyleSheet(STYLE)
+        self.resize(760, 640)
+        lay = QVBoxLayout(self)
+        self.title = QLabel(""); f = QFont(); f.setPointSize(18); f.setBold(True)
+        self.title.setFont(f); self.title.setWordWrap(True)
+        self.sub = QLabel(""); self.sub.setStyleSheet(f"color:{MUTED};"); self.sub.setWordWrap(True)
+        self.big = QLabel(""); g = QFont(); g.setPointSize(13); self.big.setFont(g)
+        self.big.setWordWrap(True)
+        self.bars = ChannelBars()
+        self.steps = QListWidget(); self.steps.setMaximumHeight(170)
+        self.steps.setStyleSheet(f"QListWidget{{background:{PANEL};border:0;}}")
+        self.steps.itemDoubleClicked.connect(self._goto)
+        self.msg = QLabel(""); self.msg.setWordWrap(True)
+        for w in (self.title, self.sub, self.big, self.bars,
+                  QLabel("takes (double-click one to redo it):"), self.steps, self.msg):
+            lay.addWidget(w)
+        row = QHBoxLayout()
+        self.b_take = QPushButton("TAKE"); self.b_take.clicked.connect(ctl.calib.take)
+        self.b_next = QPushButton("NEXT >"); self.b_next.clicked.connect(ctl.calib.accept)
+        self.b_save = QPushButton("SAVE CALIBRATION"); self.b_save.clicked.connect(self._save)
+        self.b_cancel = QPushButton("CANCEL"); self.b_cancel.clicked.connect(self._cancel)
+        for b in (self.b_take, self.b_next, self.b_save, self.b_cancel):
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.timer = QTimer(self); self.timer.timeout.connect(self.refresh)
+        self.timer.start(60)
+
+    def _goto(self, item):
+        self.ctl.calib.goto(item.data(Qt.UserRole))
+
+    def _save(self):
+        self.ctl.calib.save()
+
+    def _cancel(self):
+        if self.ctl.calib.active:
+            self.ctl.calib.cancel()
+        self.close()
+
+    def closeEvent(self, e):
+        if self.ctl.calib.active:
+            self.ctl.calib.cancel()
+        self.timer.stop()
+        super().closeEvent(e)
+
+    def refresh(self):
+        c = self.ctl.calib
+        if not c.active:
+            if c.result:
+                self.msg.setText(c.result)
+                self.msg.setStyleSheet(f"color:{'#22c55e' if c.result_ok else '#ef4444'};font-size:14px;")
+                self.title.setText("Calibration saved" if c.result_ok else "Calibration stopped")
+                self.b_take.setEnabled(False); self.b_next.setEnabled(False)
+                self.b_save.setEnabled(False)
+                self.b_cancel.setText("CLOSE")
+            return
+        st = c.state
+        lab = c.label or "-"
+        self.b_cancel.setText("CANCEL")
+        self.title.setText(c.instruction())
+        n = len(c.steps)
+        self.sub.setText(f"take {min(c.i + 1, n)} of {n}   |   "
+                         f"each take lasts {c.seconds_for(lab):.1f} s   |   "
+                         f"rest limit {c.rest_limit:.0f} counts")
+        limit = c.rest_limit if lab == "REST" and st != "finish" else None
+        self.bars.set(c.live, limit)
+        peak = ""
+        if c.live is not None and len(c.live):
+            k = int(np.argmax(c.live))
+            peak = f"now: loudest CH{k + 1} at {c.live[k]:.0f} counts"
+            if lab == "REST" and c.live[k] > c.rest_limit:
+                peak += f"   -  ABOVE {c.rest_limit:.0f}: the hand may not be relaxed"
+        if st == "idle":
+            self.big.setText("Press TAKE when you are ready.   " + peak)
+        elif st == "prepare":
+            self.big.setText(f"get ready ... {c.seconds_left:.1f} s   " + peak)
+        elif st == "capture":
+            self.big.setText(f"HOLD   {c.seconds_left:.1f} s   " + peak)
+        elif st == "review":
+            t = c.takes.get(lab, {})
+            self.big.setText(("OK  " if t.get("ok") and not t.get("warn") else
+                              "WARNING  " if t.get("ok") else "TOO WEAK  ")
+                             + t.get("note", ""))
+        else:
+            self.big.setText("every take is done")
+        self.b_take.setText("RETAKE" if st == "review" else "TAKE")
+        self.b_take.setEnabled(st in ("idle", "review"))
+        self.b_next.setEnabled(st == "review")
+        self.b_save.setEnabled("REST" in c.takes and st in ("idle", "review", "finish"))
+        self.msg.setText(c.result if c.result and not c.active else "")
+        # steps list
+        rows = c.step_rows()
+        if self.steps.count() != len(rows):
+            self.steps.clear()
+            for _ in rows:
+                self.steps.addItem(QListWidgetItem())
+        mark = {"ok": "✓", "warn": "!", "bad": "✗", "current": "▶", "todo": " "}
+        col = {"ok": "#22c55e", "warn": "#f59e0b", "bad": "#ef4444",
+               "current": "#60a5fa", "todo": MUTED}
+        for r, it in zip(rows, [self.steps.item(i) for i in range(len(rows))]):
+            it.setText(f"{mark[r['state']]}  {r['label']:12} {r['note']}")
+            it.setForeground(QColor(col[r["state"]]))
+            it.setData(Qt.UserRole, r["index"])
+
+
+# =============================================================================
+#  MODELS
+# =============================================================================
+class ModelsDialog(QDialog):
+    COLS = ["use", "type", "model", "window acc", "macro F1", "vote acc",
+            "on {w} (never saw)", "trained on", "calib / adapt", "ms", "size"]
+
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.ctl = ctl
+        self.setWindowTitle("Models: choose what decides the gesture")
+        self.setStyleSheet(STYLE)
+        self.resize(1250, 640)
+        lay = QVBoxLayout(self)
+        self.head = QLabel(""); self.head.setStyleSheet(f"color:{MUTED};"); self.head.setWordWrap(True)
+        lay.addWidget(self.head)
+        self.table = QTableWidget(0, len(self.COLS))
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionMode(QAbstractItemView.NoSelection)
+        self.table.setStyleSheet("QTableWidget{border:0;gridline-color:#262b34;}"
+                                 "QHeaderView::section{background:#262b34;color:#8b94a3;border:0;padding:4px;}")
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(7, QHeaderView.Stretch)
+        lay.addWidget(self.table, 1)
+        self.verdict = QLabel(""); self.verdict.setWordWrap(True)
+        self.stats = QLabel(""); self.stats.setWordWrap(True); self.stats.setStyleSheet(f"color:{MUTED};")
+        lay.addWidget(self.verdict); lay.addWidget(self.stats)
+        row = QHBoxLayout()
+        self.b_apply = QPushButton("APPLY NOW")
+        self.b_save = QPushButton("APPLY + SAVE AS DEFAULT")
+        self.b_refresh = QPushButton("REFRESH LIST")
+        self.b_close = QPushButton("CLOSE")
+        self.b_apply.clicked.connect(lambda: self._apply(False))
+        self.b_save.clicked.connect(lambda: self._apply(True))
+        self.b_refresh.clicked.connect(self.reload)
+        self.b_close.clicked.connect(self.close)
+        for b in (self.b_apply, self.b_save, self.b_refresh, self.b_close):
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.entries, self.boxes, self._sig = [], {}, None
+        self.reload()
+        self.watch = QTimer(self); self.watch.timeout.connect(self._watch)
+        self.watch.start(3000)
+
+    # -- list ------------------------------------------------------------
+    @staticmethod
+    def _signature():
+        from emg_app import zoo
+        sig = []
+        root = zoo.zoo_root()
+        if os.path.isdir(root):
+            for n in sorted(os.listdir(root)):
+                m = os.path.join(root, n, "meta.json")
+                if os.path.isfile(m):
+                    sig.append((n, os.path.getmtime(m)))
+        return sig
+
+    def _watch(self):
+        try:
+            if self._signature() != self._sig:
+                self.reload()
+        except OSError:
+            pass
+
+    def _selected_ids(self):
+        return [e.id for e in self.entries if self.boxes.get(e.id) and self.boxes[e.id].isChecked()]
+
+    def reload(self):
+        from emg_app import zoo
+        cfg = self.ctl.cfg
+        keep = set(self._selected_ids()) or self._current_ids()
+        self._sig = self._signature()
+        self.entries = sorted(
+            zoo.list_entries(),
+            key=lambda e: (e.family, -(e.window_acc or 0.0)))
+        wearer = cfg.PERSON_ID
+        self.table.setHorizontalHeaderLabels([c.format(w=wearer) for c in self.COLS])
+        self.table.setRowCount(len(self.entries))
+        self.boxes = {}
+        for r, e in enumerate(self.entries):
+            sc = e.scores
+            box = QCheckBox(); box.setChecked(e.id in keep and e.exists)
+            box.setEnabled(e.exists)
+            box.toggled.connect(lambda on, eid=e.id: self._toggled(eid, on))
+            self.boxes[e.id] = box
+            self.table.setCellWidget(r, 0, box)
+            pp = sc.get("per_person") or {}
+            ex = e.excluded
+            people = [p for p in pp if p not in ex] or []
+            trained = ", ".join(people) if people else "?"
+            if ex:
+                trained += f"   (WITHOUT {', '.join(ex)})"
+            tw = e.trained_with
+            on_w = pp.get(wearer)
+            if on_w is None and wearer in (sc.get("excluded_held_out") or {}):
+                on_w = sc["excluded_held_out"][wearer]
+            pct = lambda v: "" if v is None else f"{float(v) * 100:.1f}%"
+            vals = [e.family.upper(), e.name, pct(e.window_acc), pct(e.macro_f1),
+                    pct(sc.get("vote_acc")), pct(on_w), trained,
+                    f"{tw.get('calibration', '-')} / adapt {'yes' if tw.get('adapt') else 'no'}",
+                    "" if e.meta.get("latency_ms") is None else f"{e.meta['latency_ms']:.0f}",
+                    zoo.human_size(e.size_bytes) if e.size_bytes is not None else ""]
+            for c, v in enumerate(vals, start=1):
+                it = QTableWidgetItem(v)
+                if not e.exists:
+                    it.setForeground(QColor("#ef4444"))
+                self.table.setItem(r, c, it)
+        self.table.resizeColumnsToContents()
+        self.table.horizontalHeader().setSectionResizeMode(7, QHeaderView.Stretch)
+        self._summary()
+
+    def _current_ids(self):
+        cfg = self.ctl.cfg
+        if not getattr(cfg, "MODEL_SELECTION_ENABLED", False):
+            return set()
+        fam = self.ctl.rc.CLASSIFIER
+        return set(cfg.SELECTED_ML if fam == "ml" else cfg.SELECTED_NN)
+
+    def _toggled(self, eid, on):
+        if on:                                  # one family at a time
+            fam = next(e.family for e in self.entries if e.id == eid)
+            for e in self.entries:
+                if e.family != fam and self.boxes[e.id].isChecked():
+                    self.boxes[e.id].blockSignals(True)
+                    self.boxes[e.id].setChecked(False)
+                    self.boxes[e.id].blockSignals(False)
+        self._summary()
+
+    def _chosen(self):
+        ids = self._selected_ids()
+        by = {e.id: e for e in self.entries}
+        return [by[i] for i in ids]
+
+    def _summary(self):
+        from emg_app import zoo
+        ctl = self.ctl
+        cur = ctl.classifier
+        now = (zoo.describe_selection(ctl.rc.CLASSIFIER) or
+               "the default model file (no zoo selection)")
+        self.head.setText(
+            f"running now: {ctl.rc.CLASSIFIER.upper()}  -  {now}.  "
+            "Tick one model, or several of the SAME family for a soft vote. "
+            "'on <wearer>' is the accuracy a model that never saw that person got on them; "
+            "'trained on' lists who the shipped model was trained with.")
+        chosen = self._chosen()
+        if not chosen:
+            self.verdict.setText("nothing ticked")
+            self.verdict.setStyleSheet("color:#f59e0b;")
+            self.stats.setText("")
+            self.b_apply.setEnabled(False); self.b_save.setEnabled(False)
+            return
+        ok, why = zoo.check_vote(chosen)
+        s = zoo.selection_summary(chosen)
+        self.b_apply.setEnabled(ok); self.b_save.setEnabled(ok)
+        fam = chosen[0].family.upper()
+        if ok:
+            kind = "single model" if len(chosen) == 1 else f"soft vote of {len(chosen)}"
+            self.verdict.setText(f"{fam}: {kind} - " + ", ".join(s["names"]))
+            self.verdict.setStyleSheet("color:#22c55e;")
+        else:
+            self.verdict.setText(f"cannot be used together: {why}")
+            self.verdict.setStyleSheet("color:#ef4444;")
+        txt = []
+        if len(chosen) >= 2 and ok:
+            try:
+                vs = zoo.vote_stats(chosen)
+            except Exception:
+                vs = None
+            if vs:
+                pp = vs["subject_independent"]["per_subject"]
+                txt.append(f"measured soft-vote score (leave-one-person-out): window accuracy "
+                           f"{vs['window_accuracy'] * 100:.1f}% (+-{vs['window_accuracy_std'] * 100:.1f}), "
+                           f"macro F1 {vs['window_macro_f1'] * 100:.1f}%, per person: "
+                           + ", ".join(f"{k} {v * 100:.0f}%" for k, v in pp.items()))
+            else:
+                txt.append("no measured score for this combination (needs 2+ models of one family, "
+                           "none trained without somebody, same dataset)")
+        if s["size_known"]:
+            from emg_app.zoo import human_size
+            txt.append(f"total size {human_size(s['size_bytes'])}")
+        self.stats.setText("   |   ".join(txt))
+
+    def _apply(self, save):
+        chosen = self._chosen()
+        if not chosen:
+            return
+        self.ctl.apply_selection(chosen[0].family, [e.id for e in chosen], save=save)
+        self._summary()
+        self.verdict.setText(self.verdict.text() + ("   -> applied and saved as default"
+                                                    if save else "   -> applied, loading ..."))
+
+    def closeEvent(self, e):
+        self.watch.stop()
+        super().closeEvent(e)
