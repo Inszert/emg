@@ -1,0 +1,30 @@
+{
+ "fields": {
+  "[\"BRIDGE_SPEED_PERCENT\", null]": 40,
+  "[\"SIM_SPEED\", \"base_deg_s\"]": 70.0,
+  "[\"SIM_SPEED\", \"mm_s\"]": 90.0,
+  "[\"LIMITS\", [\"base_deg\", 0]]": -50.0,
+  "[\"LIMITS\", [\"base_deg\", 1]]": 50.0,
+  "[\"LIMITS\", [\"reach_mm\", 0]]": 176.0,
+  "[\"LIMITS\", [\"reach_mm\", 1]]": 280.0,
+  "[\"LIMITS\", [\"z_mm\", 0]]": -55.0,
+  "[\"LIMITS\", [\"z_mm\", 1]]": 130.0,
+  "[\"JOINT_LIMITS\", [\"j2\", 0]]": -3.0,
+  "[\"JOINT_LIMITS\", [\"j2\", 1]]": 85,
+  "[\"JOINT_LIMITS\", [\"j3\", 0]]": -10.0,
+  "[\"JOINT_LIMITS\", [\"j3\", 1]]": 90,
+  "[\"MIN_CONFIDENCE\", null]": 0.77,
+  "[\"STABLE_PREDICTIONS\", null]": 3,
+  "[\"CONFIRM_S\", null]": 0.3,
+  "[\"COOLDOWN_S\", null]": 0.6,
+  "[\"SAME_GESTURE_WAIT_S\", null]": 1.2,
+  "[\"REPEAT_S\", null]": 1.2
+ },
+ "steps": {
+  "WAVE_LEFT|base_deg": 15.0,
+  "WAVE_RIGHT|base_deg": -15.0,
+  "THUMB_UP|z_mm": 20.0,
+  "FIST|base_deg": -6.0,
+  "FIST|z_mm": -20.0
+ }
+}

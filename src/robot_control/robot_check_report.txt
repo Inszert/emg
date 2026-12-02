@@ -1,0 +1,72 @@
+=== STAGE 0: environment (no robot needed) ===
+   [PASS] Python is 32-bit (32-bit, 3.13.17, C:\Users\danie\AppData\Local\Programs\Python\Python313-32\python.exe)
+   [PASS] SDK files present (C:\Users\danie\OneDrive\Počítač\example_files\example_files)
+   [PASS] DobotDll.dll loads 
+
+=== STAGE 1: connect (NO movement) ===
+Robot powered on, USB connected, DobotStudio/DobotLab/DobotLink closed.
+Press Enter to connect (q = quit).
+   > 
+   ports found: ['COM21', 'COM22']
+   [PASS] ConnectDobot OK
+   firmware: DobotSerial 0.0.0
+   name: ''   serial: 'DT1422462509'
+   pose now: x=203.1 y=29.5 z=100.1 r=-84.3   joints=[8.3, 1.1, 13.7, -92.6]
+   [PASS] pose is readable 
+   [PASS] no alarms 
+
+=== STAGE 2: is the arm inside the robot_config.py limits? ===
+   base 8.3 deg, reach 205.2 mm, z 100.1 mm
+   [PASS] start pose inside LIMITS 
+   [PASS] start pose inside BRIDGE_LIMITS 
+
+=== STAGE 3: suction cup (the pump runs 2 s) ===
+Test the suction pump now? (y/n/q)
+   > y
+Did the pump run? (y/n)
+   > y
+   [PASS] suction on/off (you heard / felt the pump) 
+
+=== STAGE 4: homing (the arm MOVES to its home position) ===
+   After power-on the Magician should be homed once. Workspace clear? Hand near the power switch?
+Run homing now? (y/n/q)
+   > y
+   [PASS] homing finished 
+   pose after homing: x=200.1 y=-0.0 z=-0.0 r=-0.0
+   [PASS] no alarms after homing 
+
+=== STAGE 5: small test moves (+-10 mm, 10 % speed) ===
+   Clear the space around the arm and keep a hand near the power switch.
+Run the test moves? (y/n/q)
+   > y
+   [PASS] move +X (target 210.1,-0.0,-0.0  reached 210.1,-0.0,-0.0  error 0.0 mm)
+   [PASS] move -X back (target 200.1,-0.0,-0.0  reached 200.1,-0.0,-0.0  error 0.0 mm)
+   [PASS] move +Y (target 200.1,10.0,-0.0  reached 200.1,10.0,-0.0  error 0.0 mm)
+   [PASS] move -Y back (target 200.1,-0.0,-0.0  reached 200.1,-0.0,-0.0  error 0.0 mm)
+   [PASS] move +Z (target 200.1,-0.0,10.0  reached 200.1,-0.0,10.0  error 0.0 mm)
+   [PASS] move -Z back (target 200.1,-0.0,-0.0  reached 200.1,-0.0,-0.0  error 0.0 mm)
+Did +X go forward, +Y to the left, +Z up? (y/n)
+   > y
+   [PASS] the arm moved the right way (you watched it) 
+
+Done.
+
+=== SUMMARY ===
+  PASS  Python is 32-bit (32-bit, 3.13.17, C:\Users\danie\AppData\Local\Programs\Python\Python313-32\python.exe)
+  PASS  SDK files present (C:\Users\danie\OneDrive\Počítač\example_files\example_files)
+  PASS  DobotDll.dll loads 
+  PASS  ConnectDobot OK
+  PASS  pose is readable 
+  PASS  no alarms 
+  PASS  start pose inside LIMITS 
+  PASS  start pose inside BRIDGE_LIMITS 
+  PASS  suction on/off (you heard / felt the pump) 
+  PASS  homing finished 
+  PASS  no alarms after homing 
+  PASS  move +X (target 210.1,-0.0,-0.0  reached 210.1,-0.0,-0.0  error 0.0 mm)
+  PASS  move -X back (target 200.1,-0.0,-0.0  reached 200.1,-0.0,-0.0  error 0.0 mm)
+  PASS  move +Y (target 200.1,10.0,-0.0  reached 200.1,10.0,-0.0  error 0.0 mm)
+  PASS  move -Y back (target 200.1,-0.0,-0.0  reached 200.1,-0.0,-0.0  error 0.0 mm)
+  PASS  move +Z (target 200.1,-0.0,10.0  reached 200.1,-0.0,10.0  error 0.0 mm)
+  PASS  move -Z back (target 200.1,-0.0,-0.0  reached 200.1,-0.0,-0.0  error 0.0 mm)
+  PASS  the arm moved the right way (you watched it) 
