@@ -109,6 +109,7 @@ class MyoSource:
         self._window = latest_model_window
         self.log = collections.deque(maxlen=60)
         self.state = "starting"
+        self.rc_port = rc.MYO_PORT
         self.acq = MyoAcquisition(port=rc.MYO_PORT, on_state=self._on_state,
                                   on_log=lambda t: self.log.append(str(t)))
 
@@ -136,6 +137,20 @@ class MyoSource:
 
     def stop(self):
         self.acq.stop()
+
+    def reconnect(self):
+        """Throw the driver away and scan for the armband again (blocking: run it on a
+        worker thread). A dead MyoRaw cannot be reused - CLAUDE.md section 3."""
+        from emg_app.acquisition import MyoAcquisition
+        try:
+            self.acq.stop()
+        except Exception:
+            pass
+        self.log.append("reconnecting: scanning for the armband again ...")
+        self.state = "starting"
+        self.acq = MyoAcquisition(port=self.rc_port, on_state=self._on_state,
+                                  on_log=lambda t: self.log.append(str(t)))
+        self.acq.start()
 
 
 class ReplaySource:
@@ -202,9 +217,56 @@ class ReplaySource:
         pass
 
 
+class ManualSource:
+    """No signal at all: the robot is driven by the TEST buttons / code only."""
+    kind = "manual"
+
+    def __init__(self, rc, cfg):
+        self.log = collections.deque(maxlen=10)
+        self.state = "manual"
+
+    def start(self):
+        return True
+
+    connected = True
+    status = "manual mode - use the TEST GESTURE buttons"
+
+    def window(self, seconds):
+        return np.zeros((0, 8)), np.zeros(0)
+
+    def stop(self):
+        pass
+
+
 # -----------------------------------------------------------------------------
 #  Classifiers
 # -----------------------------------------------------------------------------
+class NullClassifier:
+    """Manual mode: nothing is classified."""
+    family = "none"
+    labels: List[str] = []
+    window_s = 0.5
+    description = "manual mode (no classifier)"
+    error = ""
+    ready = True
+    calibration_note = ""
+
+    def start(self):
+        return True, self.description
+
+    def submit(self, emg, t):
+        pass
+
+    def poll(self):
+        return []
+
+    def reload_calibration(self):
+        pass
+
+    def stop(self):
+        pass
+
+
 class MLClassifier:
     family = "ml"
 
@@ -343,6 +405,8 @@ class NNClassifier:
 
 
 def make_classifier(kind, rc, cfg):
+    if getattr(rc, "SOURCE", "") == "manual":
+        return NullClassifier()
     return NNClassifier(rc, cfg) if kind == "nn" else MLClassifier(rc, cfg)
 
 
@@ -401,7 +465,7 @@ class Gate:
         """The gesture whose action should run now, else None."""
         rc = self.rc
         g = self.stable
-        if g == "REST" or not rc.GESTURE_ACTIONS.get(g):
+        if g == "REST" or not rc.GESTURE_ACTIONS.get(g)                 or g in getattr(rc, "BUTTON_ONLY", ()):
             self.armed = False
             return None
         if now < self.cool_until or self.wait_left(g, now) > 0:

@@ -12,7 +12,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QPainter, QPen, QPolygonF,
                            QRadialGradient, QLinearGradient)
 from PySide6.QtWidgets import QWidget
 
-from arm import ArmModel
+from arm import ArmModel, Z0
 
 PANEL = "#1c2027"
 ORANGE = QColor("#e8e8ea")      # the Magician is white / light grey ...
@@ -26,6 +26,7 @@ class Arm3DView(QWidget):
         self.arm, self.rc = arm, rc
         self.az, self.el, self.zoom = 40.0, 28.0, 1.0
         self._drag = None
+        self.frame = None            # QColor of the status frame (set by the window)
         self.setMinimumSize(460, 360)
         self.setCursor(Qt.OpenHandCursor)
         self.setToolTip("drag = rotate, wheel = zoom, double-click = reset")
@@ -139,16 +140,20 @@ class Arm3DView(QWidget):
         for _d, fn in sorted(prims, key=lambda t: -t[0]):
             fn()
         self._hud(p)
+        if self.frame is not None:                     # robot status: green / blue / red
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(self.frame, 6))
+            p.drawRect(self.rect().adjusted(3, 3, -3, -3))
 
     # -- pieces --------------------------------------------------------------
     def _floor(self, p):
         lim = self.rc.LIMITS
         # grid
         p.setPen(QPen(QColor("#2d343f"), 1))
-        for v in range(-300, 301, 50):
-            p.drawLine(self.proj(-100, v, 0)[0], self.proj(350, v, 0)[0])
+        for v in range(-350, 351, 50):
+            p.drawLine(self.proj(-100, v, 0)[0], self.proj(400, v, 0)[0])
         for v in range(-100, 351, 50):
-            p.drawLine(self.proj(v, -300, 0)[0], self.proj(v, 300, 0)[0])
+            p.drawLine(self.proj(v, -350, 0)[0], self.proj(v, 350, 0)[0])
         # reachable wedge
         a0, a1 = lim["base_deg"]
         r0, r1 = lim["reach_mm"]
@@ -165,7 +170,7 @@ class Arm3DView(QWidget):
         # height limits as a faint column at the middle of the wedge
         t = 0.0
         mid_r = (r0 + r1) / 2
-        z0, z1 = lim["z_mm"]
+        z0, z1 = lim["z_mm"][0] + Z0, self.arm.z_max((r0 + r1) / 2) + Z0
         p.setPen(QPen(QColor("#4b5d78"), 1, Qt.DotLine))
         p.drawLine(self.proj(mid_r, 0, z0)[0], self.proj(mid_r, 0, z1)[0])
 
@@ -178,7 +183,7 @@ class Arm3DView(QWidget):
     def _target(self, p, tip):
         tg = self.arm.target
         th = math.radians(tg["base"])
-        x, y, z = tg["reach"] * math.cos(th), tg["reach"] * math.sin(th), tg["z"]
+        x, y, z = tg["reach"] * math.cos(th), tg["reach"] * math.sin(th), tg["z"] + Z0
         p.setPen(QPen(QColor("#6b7280"), 1, Qt.DotLine))
         p.drawLine(self.proj(x, y, 0)[0], self.proj(x, y, z)[0])
         g, _, s = self.proj(x, y, 0)
@@ -232,3 +237,7 @@ class Arm3DView(QWidget):
         p.setPen(QColor("#8b94a3"))
         f = QFont(); f.setPointSize(8); p.setFont(f)
         p.drawText(10, 16, "3D view  -  drag: rotate   wheel: zoom   double-click: reset")
+        if self.arm.live:
+            p.setPen(QColor("#e5e7eb"))
+            p.drawText(10, self.height() - 10,
+                       "arm = the REAL robot's pose (live)    ring = target the app asked for")

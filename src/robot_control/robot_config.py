@@ -19,10 +19,16 @@ models. Nothing about the signal is re-implemented here.
 # =============================================================================
 # 1. WHERE THE SIGNAL COMES FROM
 # =============================================================================
-SOURCE = "myo"          # "myo"    = the real armband (close the EMG recorder first,
+SOURCE = "myo"             # DEFAULT: look for the armband; the TEST GESTURE buttons always
+                        # work too, and if the classifier cannot start the app falls back
+                        # to buttons only (see run_robot_control.py).
+                        # "myo"    = the real armband (close the EMG recorder first,
                         #            it holds the dongle's COM port)
                         # "replay" = play recordings from datasets/ in real time,
                         #            no armband needed (for testing everything)
+                        # "manual" = no armband, no classifier: you drive the robot
+                        #            with the TEST GESTURE buttons in the window
+                        #            (use this first with the real robot)
 
 MYO_PORT = None         # None = auto-detect the dongle, like the recorder. Or "COM3".
 
@@ -94,7 +100,15 @@ GESTURE_ACTIONS = {
     "THUMB_UP":   {"z_mm": +20},
     "FIST":       {"z_mm": -20},
     "OPEN":       {"grip": "toggle"},
+    # Arm forward / back (reach). BUTTON ONLY for now - see BUTTON_ONLY below.
+    "ARM_FORWARD": {"reach_mm": +20},
+    "ARM_BACK":    {"reach_mm": -20},
 }
+# Gestures that only the TEST GESTURE buttons may run. The classifier / net has not been
+# trained on them yet, and even if it ever answered one, it would NOT move the robot.
+# When they are trained (record on >= 2 people, calibrate, RETRAIN - CLAUDE.md section 7a),
+# take them out of this tuple and the armband controls them too.
+BUTTON_ONLY = ("ARM_FORWARD", "ARM_BACK")
 
 COOLDOWN_S = 0.8        # minimum wait after ANY action before the next one
 SAME_GESTURE_WAIT_S = 2.0   # the SAME gesture may count again only this long (seconds) after
@@ -103,18 +117,29 @@ SAME_GESTURE_WAIT_S = 2.0   # the SAME gesture may count again only this long (s
 REPEAT_S = 1.2          # gesture HELD: repeat its step every this many seconds.
                         # None = once per gesture (change gesture / REST to fire again)
 
-START_POSE = {"base_deg": 0.0, "reach_mm": 230.0, "z_mm": 60.0}
+START_POSE = {"base_deg": 0.0, "reach_mm": 230.0, "z_mm": 40.0}   # picture only; the
+                                    # real arm starts from where it really is (SYNC_FROM_ROBOT)
 
-# Hard limits for the target pose (used by the picture AND sent to the robot).
-# Kept narrow on purpose: base +-40 deg with reach <= 260 mm keeps |y| <= 167 mm.
-LIMITS = {"base_deg": (-40.0, 40.0),
-          "reach_mm": (200.0, 260.0),
-          "z_mm":     (20.0, 130.0)}
+# Hard limits for the target pose (used by the picture AND for the real arm).
+# z is the Dobot's own z in mm: your board / table is at about z = -60, so -50 keeps
+# the suction cup ~10 mm above it (changed from -20 on 2026-12-02: the arm can go lower). The arm must START inside these limits (see
+# SYNC_FROM_ROBOT) - otherwise actions stay locked and the window says why.
+# base +-35 deg with reach <= 280 mm keeps |y| <= 161 mm.
+# Widened 2026-12-02 to the real range, then pulled in by ONE move step on every side for
+# safety (so one more gesture past the edge can never reach the true limit):
+#   hard range (verified on the robot)   base +-135 deg, reach 150..310 mm, z -100..160 mm
+#   one step                             base 15 deg (WAVE), reach 20 mm (no gesture; z's step),
+#                                        z 20 mm (THUMB_UP / FIST)
+# The real boundary of the reachable space is JOINT_LIMITS (ArmModel.joint_problems); this
+# box only has to lie inside it. (Reach tops out near 305 mm: powered tests alarmed at 316-330.)
+LIMITS = {"base_deg": (-120.0, 120.0),
+          "reach_mm": (170.0, 290.0),
+          "z_mm":     (-80.0, 140.0)}
 
 # =============================================================================
 # 5. WHAT IS MOVED
 # =============================================================================
-TARGET = "both"   # "simulation" = the arm picture in the window only
+TARGET = "real"   # "simulation" = the arm picture in the window only
                         # "real"       = the real Magician (via the 32-bit helper)
                         # "both"       = picture AND robot
 
@@ -130,14 +155,46 @@ SIM_SPEED = {"base_deg_s": 70.0, "mm_s": 90.0}      # how fast the picture moves
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 9760
 BRIDGE_AUTOSTART = True         # start robot_control\bridge32.py for you
-BRIDGE_PYTHON32 = r""           # full path to the 32-bit python.exe (or the one in
-                                # a 32-bit venv), e.g.
-                                # r"C:\Users\danie\robot\.venv32\Scripts\python.exe"
-DOBOT_SDK_DIR = r""             # folder with DobotDllType.py + DobotDll.dll + Qt DLLs
+BRIDGE_PYTHON32 = r"C:\Users\danie\AppData\Local\Programs\Python\Python313-32\python.exe"         # full path to a 32-bit python.exe. Needs NO packages.
+                                # The .venv inside example_files was made on another PC
+                                # (C:\Users\Student\...) and probably does not work here:
+                                # install "Python 3.13 (32-bit)" from python.org and use
+                                # e.g. r"C:\Users\danie\AppData\Local\Programs\Python\Python313-32\python.exe"
+                                # (find it with:  py -0p )
+DOBOT_SDK_DIR = r"C:\Users\danie\OneDrive\Počítač\example_files\example_files"
+                                # folder with DobotDllType.py + DobotDll.dll + Qt DLLs
+BRIDGE_SERIAL = "COM21"              # "" = first Dobot found, or e.g. "COM5"
 BRIDGE_SPEED_PERCENT = 10       # robot speed ratio 1-100. Start LOW.
-BRIDGE_HOME_AT_START = False    # True = the arm homes (moves!) when the helper starts
-GRIPPER_ON_MEANS_CLOSED = True  # not verified on hardware: if the gripper does the
-                                # opposite of the picture, flip this
+BRIDGE_HOME_AT_START = False    # True = the arm homes (moves!) when the helper starts.
+                                # Otherwise use the HOME ROBOT button when the arm is clear.
+END_EFFECTOR = "suction"        # "suction" (your robot) | "gripper" | "none".
+                                # The OPEN gesture "grip" action = pump on / off.
+GRIP_MIN_INTERVAL_S = 5.0       # at least this long between two gripper / suction-cup
+                                # switches (a request inside the pause is refused, not queued)
+GRIPPER_ON_MEANS_CLOSED = True  # True: "closed" = pump ON / gripper closed. Flip if the
+                                # real tool does the opposite of the picture.
+SYNC_FROM_ROBOT = True          # start from the robot's REAL pose (never jump to
+                                # START_POSE). Actions stay locked if that pose is
+                                # outside LIMITS.
+# Last line of defence, inside the 32-bit helper: every target is clamped into this
+# (x, y, z, r; mm / degrees), whatever the window asks for.
+# Joint limits of the Magician (degrees, as the robot reports them: J2 from vertical,
+# J3 the forearm below horizontal). Published specification; the SDK cannot be asked.
+# A move whose target needs a joint outside these is refused, like LIMITS above.
+# Measured on the real arm (robot_corners.py, 2026-12-02): every corner of LIMITS with
+# z <= 40 and every corner at reach 280 was reached to 0.0 mm; every target that needs
+# J2 < 0 (reach 180, z >= 100) stopped the arm with an alarm at J2 = -5 deg. So the
+# reachable height depends on the reach (ArmModel.z_max) - LIMITS is only the outer box.
+# Hand-guided on 2026-12-02 (robot_record_limits.py): J1 -136..+102, J2 -8.8..38, J3 -20..74 at the
+# mechanical stops; POWERED moves alarmed at J2 = -5, so J2 min is -4. The upper ends of J2/J3 were
+# not explored by hand, J3 min -10 is the powered range actually driven (-6.8) with margin.
+# Powered tests at 40 % (2026-12-02) found a 4th limit: the arms may not fold/stretch too far
+# against each other - alarms at J3 - J2 = -46 .. -55, none up to -40.2. And J3 stalls at 89.5.
+# "j3_minus_j2": (lowest allowed J3 - J2, highest) in degrees.
+JOINT_LIMITS = {"j1": (-135.0, 135.0), "j2": (-4.0, 85.0), "j3": (-10.0, 88.0),
+                "j3_minus_j2": (-43.0, 90.0)}
+BRIDGE_LIMITS = {"x": (-345.0, 345.0), "y": (-345.0, 345.0),
+                 "z": (-105.0, 165.0), "r": (-90.0, 90.0)}
 
 # =============================================================================
 # 7. THE WINDOW

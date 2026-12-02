@@ -23,12 +23,16 @@ for p in (HERE, SRC):
 os.chdir(SRC)
 
 import robot_config as rc                                   # noqa: E402
+import robot_settings                                       # noqa: E402
+
+for _note in robot_settings.load(rc):                       # robot_settings.json on top
+    print('settings:', _note)
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--source", choices=["myo", "replay"])
+    ap.add_argument("--source", choices=["myo", "replay", "manual"])
     ap.add_argument("--classifier", choices=["ml", "nn"])
     ap.add_argument("--target", choices=["simulation", "real", "both"])
     ap.add_argument("--person")
@@ -66,7 +70,19 @@ def main(argv=None) -> int:
               f"models: {saved[0].upper()} {saved[1]}. robot_config.py CLASSIFIER is "
               f"ignored. Use the MODELS button to change it, or set "
               f"USE_SAVED_SELECTION = False.")
-    if not ctl.start():
+    started = ctl.start()
+    if not started and rc.SOURCE != "manual":
+        # armband mode could not start (no model / no calibration ...): buttons only
+        print("ARMBAND MODE NOT AVAILABLE:", ctl.error)
+        print("-> falling back to manual mode: use the TEST GESTURE buttons.")
+        try:
+            ctl.stop()
+        except Exception:
+            pass
+        rc.SOURCE = "manual"
+        ctl = Controller(rc)
+        started = ctl.start()
+    if not started:
         print("START FAILED:", ctl.error)
         return 1
 
@@ -92,6 +108,8 @@ def main(argv=None) -> int:
     app = QApplication(sys.argv[:1])
     win = MainWindow(ctl, rc)
     win.show()
+    if not a.grab:
+        win.start_fullscreen()          # opens full screen (F11 / NORMAL SIZE button)
     if a.duration:
         def end():
             if a.grab:

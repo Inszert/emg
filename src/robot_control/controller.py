@@ -9,7 +9,7 @@ import time
 
 from arm import ArmModel
 from calibrator import Calibrator
-from engine import (Gate, MyoSource, ReplaySource, init_emg_app,
+from engine import (Gate, ManualSource, MyoSource, ReplaySource, init_emg_app,
                     make_classifier)
 from robot_link import RobotLink
 
@@ -43,6 +43,7 @@ class Controller:
         self._load_saved_selection()
         self.classifier = make_classifier(rc.CLASSIFIER, rc, self.cfg)
         self.source = (ReplaySource(rc, self.cfg) if rc.SOURCE == "replay"
+                       else ManualSource(rc, self.cfg) if rc.SOURCE == "manual"
                        else MyoSource(rc, self.cfg))
         self.gate = Gate(rc)
         self.arm = ArmModel(rc)
@@ -53,6 +54,12 @@ class Controller:
         self.use_robot = want_robot
         en = rc.ACTIONS_ENABLED_AT_START
         self.enabled = (not want_robot) if en is None else bool(en)
+        self.synced = not want_robot       # real robot: wait for its first pose
+        self.sync_note = ""
+        self.recognition = True            # gesture recognition ON/OFF (buttons always work)
+        self._reconnecting = {"robot": False, "armband": False}
+        self._home_asked = 0.0             # when HOME ROBOT was pressed (0 = not waiting)
+        self._home_seen = False
 
         self.status = "starting"
         self.error = ""
@@ -156,7 +163,109 @@ class Controller:
 
     # -- user actions ----------------------------------------------------
     def set_enabled(self, on: bool):
+        if on and self.use_robot and not self.can_enable_robot()[0]:
+            self.enabled = False
+            self.error = self.can_enable_robot()[1]
+            return False
+        self.error = ""
         self.enabled = bool(on)
+        if on and self.use_robot:
+            self._push_pose(force=True)
+        return True
+
+    def set_recognition(self, on: bool):
+        """ON/OFF for the classifier's control of the robot. Off: no window is sent to the
+        model, no answer counts, no gesture fires - the TEST buttons still work."""
+        self.recognition = bool(on)
+        if not on:
+            self.gate.to_rest(time.perf_counter())
+            self.effective = "REST"
+            self.last = None
+            self._log_row("-", 0.0, "gesture recognition switched OFF")
+        else:
+            self._log_row("-", 0.0, "gesture recognition switched ON")
+
+    def reconnect_robot(self):
+        """Close the helper and start it again, then reconnect (worker thread)."""
+        if not self.use_robot or self._reconnecting["robot"]:
+            return
+        self._reconnecting["robot"] = True
+
+        def work():
+            try:
+                old = self.link
+                try:
+                    old.close()
+                except Exception:
+                    pass
+                from robot_link import RobotLink
+                new = RobotLink(self.rc)
+                self.link = new
+                self.synced, self.sync_note = False, ""
+                self._log_row("-", 0.0, "robot: reconnecting ...")
+                new.connect()
+            finally:
+                self._reconnecting["robot"] = False
+        threading.Thread(target=work, daemon=True).start()
+
+    def reconnect_armband(self):
+        if not hasattr(self.source, "reconnect") or self._reconnecting["armband"]:
+            return
+        self._reconnecting["armband"] = True
+
+        def work():
+            try:
+                self.source.reconnect()
+            except Exception as exc:
+                self.error = f"armband reconnect failed: {exc}"
+            finally:
+                self._reconnecting["armband"] = False
+        threading.Thread(target=work, daemon=True).start()
+
+    @property
+    def armband_missing(self):
+        return hasattr(self.source, "reconnect") and not self.source.connected
+
+    def can_enable_robot(self):
+        """(ok, reason) -- the real arm moves only from a known, safe starting pose."""
+        if not self.use_robot:
+            return True, ""
+        if self.link.state != "connected":
+            return False, "robot link is not connected"
+        if self.link.alarm:
+            return False, "the robot reports an ALARM - clear it first"
+        if not self.synced:
+            return False, "waiting for the robot's pose"
+        if self.sync_note:
+            return False, self.sync_note
+        return True, ""
+
+    def trigger(self, label: str):
+        """A TEST button: run this gesture's action now (no classifier needed)."""
+        action = self.rc.GESTURE_ACTIONS.get(label) or {}
+        self.gate.last_by_gesture[label] = time.perf_counter()
+        self._row = self._log_row(label, 1.0, "(button) ...")
+        self._execute(label, manual=True)
+
+    def home_robot(self):
+        """Run the robot's homing routine (the arm MOVES to its home position)."""
+        if self.use_robot and self.link.state == "connected":
+            self.enabled = False            # re-enable yourself once it has homed
+            self.link.command("home")
+            self._log_row("-", 0.0, "robot HOMING requested (actions switched off)")
+            self.recheck_pose()
+            self._home_asked, self._home_seen = time.perf_counter(), False
+
+    def clear_robot_alarms(self):
+        if self.use_robot and self.link.state == "connected":
+            self.link.command("clear_alarms")
+
+    def stop_robot(self):
+        """Emergency software stop: abort the robot's queue and disable actions."""
+        self.enabled = False
+        if self.use_robot and self.link.state == "connected":
+            self.link.command("stop")
+        self._log_row("-", 0.0, "STOP")
 
     @property
     def can_calibrate(self):
@@ -185,6 +294,12 @@ class Controller:
         if ready and not self.ready:
             self.ready = True
             self.model_text = cl.description or self.model_text
+        self._sync_from_robot()
+        # the picture follows the REAL arm while the link is live (also during homing)
+        self.arm.live = bool(self.use_robot and self.link.fresh)
+        if self.arm.live:
+            p = self.link.pose
+            self.arm.show_real(p[0], p[1], p[2])
         if self._calib_auto and self.can_calibrate:
             self._calib_auto = False
             self.toggle_calibration()
@@ -194,7 +309,9 @@ class Controller:
             cl.poll()                       # drop answers, no gestures counted
             self.arm.animate(dt)
             return
-        if ready and self.source.connected:
+        if ready and not self.recognition:
+            self.status = "recognition OFF"
+        elif ready and self.source.connected:
             self.status = "running"
             interval = (self.cfg.NN_INTERVAL_MS if rc.CLASSIFIER == "nn"
                         else self.cfg.PREDICTION_INTERVAL_MS) / 1000.0
@@ -207,8 +324,8 @@ class Controller:
             self.status = "waiting for the armband"
 
         for res in cl.poll():
-            if not res.answered:
-                continue
+            if not res.answered or not self.recognition:
+                continue                    # recognition OFF: answers are dropped
             self.last, self.last_answer_t = res, now
             self.n_answers += 1
             self._rate_n += 1
@@ -221,7 +338,7 @@ class Controller:
             self.effective = "REST"
             self._on_stable(None)
 
-        fired = self.gate.fire(now)
+        fired = self.gate.fire(now) if self.recognition else None
         if fired:
             self._execute(fired)
 
@@ -250,7 +367,7 @@ class Controller:
         self.history.appendleft(row)
         return row
 
-    def _execute(self, label):
+    def _execute(self, label, manual=False):
         action = self.rc.GESTURE_ACTIONS.get(label) or {}
         if not self.enabled:
             text = "actions OFF - not executed"
@@ -258,17 +375,80 @@ class Controller:
             text = self.arm.apply(action)
             self._push_pose(force=True)
         if self._row is not None and self._row["label"] == label \
-                and self._row["action"] == "waiting...":
+                and self._row["action"] in ("waiting...", "(button) ..."):
             self._row["action"] = text
         else:
             self._row = self._log_row(label, self._conf(), text)
 
+    def _sync_from_robot(self):
+        """The first pose the real robot reports becomes the arm's starting target."""
+        if not self.use_robot or self.synced or not getattr(self.rc, "SYNC_FROM_ROBOT", True):
+            if self.use_robot and not self.synced:
+                self.synced = True
+            return
+        pose = self.link.pose
+        if pose is None or self.link.state != "connected":
+            return
+        if self._home_asked:                 # never adopt a pose while the arm is homing
+            if self.link.homing:
+                self._home_seen = True
+                return
+            if not self._home_seen and time.perf_counter() - self._home_asked < 3.0:
+                return                       # the helper has not started homing yet
+            self._home_asked = 0.0
+        self.arm.sync_to(pose[0], pose[1], pose[2])
+        self.synced = True
+        bad = self.arm.outside_limits()
+        self.sync_note = ("the robot's pose is outside LIMITS: " + "; ".join(bad)
+                          + ". Move it inside by hand / HOME ROBOT, or widen LIMITS "
+                            "in robot_config.py") if bad else ""
+        self._log_row("-", 0.0, f"robot pose x{pose[0]:.0f} y{pose[1]:.0f} z{pose[2]:.0f} adopted"
+                      + (" (OUTSIDE LIMITS)" if bad else ""))
+
+    def recheck_pose(self):
+        """Re-read the robot's pose into the target (after moving it by hand / homing)."""
+        self.synced = False
+        self.sync_note = ""
+
     def _push_pose(self, force=False):
         if self.use_robot and self.enabled:
+            if self.link.alarm:
+                self.enabled = False
+                self.error = "robot ALARM - actions switched off"
+                return
             self.link.send_pose(self.arm, force)
+
+    @property
+    def robot_state(self):
+        """(kind, text) for the big status badge over the arm picture.
+        kind: off | stale | alarm | homing | moving | ok"""
+        if not self.use_robot:
+            return "off", "SIMULATION ONLY - no robot connected"
+        l = self.link
+        if l.state != "connected":
+            return "stale", f"ROBOT NOT CONNECTED ({l.state}) - the picture is only the target"
+        if not l.fresh:
+            return "stale", "NO LIVE DATA from the robot - the picture may be out of date"
+        if l.alarm:
+            return "alarm", "ROBOT ALARM - moves are stopped (CLEAR ALARM after fixing the cause)"
+        if l.homing:
+            return "homing", "HOMING - the robot is moving to its home position (no alarm)"
+        if l.busy:
+            return "moving", "ROBOT MOVING - live pose (no alarm)"
+        return "ok", "ROBOT OK - live pose, no alarm"
 
     @property
     def link_text(self):
         if not self.use_robot:
             return "robot: not used (simulation)"
-        return f"robot: {self.link.state} {self.link.message}".strip()
+        l = self.link
+        txt = f"robot: {l.state} {l.message}".strip()
+        if l.state == "connected":
+            if l.pose:
+                txt += (f"   real pose x{l.pose[0]:.0f} y{l.pose[1]:.0f} z{l.pose[2]:.0f}"
+                        f"   homed: {'yes' if l.homed else 'NO'}")
+            if l.alarm:
+                txt += "   ALARM!"
+            if self.sync_note:
+                txt += "   | " + self.sync_note
+        return txt

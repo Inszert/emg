@@ -368,3 +368,128 @@ class ModelsDialog(QDialog):
     def closeEvent(self, e):
         self.watch.stop()
         super().closeEvent(e)
+
+
+# =============================================================================
+#  SETTINGS  (speed, limits, when a gesture counts, step sizes)
+# =============================================================================
+class SettingsDialog(QDialog):
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        import robot_settings as RS
+        from PySide6.QtWidgets import (QDoubleSpinBox, QFormLayout, QGroupBox,
+                                       QScrollArea, QSpinBox, QWidget)
+        self.RS, self.ctl, self.rc = RS, ctl, ctl.rc
+        self.setWindowTitle("Settings - speed, limits, gestures")
+        self.setStyleSheet(STYLE + "QSpinBox,QDoubleSpinBox{background:#262b34;border:0;"
+                           "padding:4px;min-width:90px;}")
+        self.resize(560, 720)
+        outer = QVBoxLayout(self)
+        outer.addWidget(self._muted(
+            "Changes apply to the running app and to the robot at once (APPLY), and are "
+            "remembered for the next start with APPLY + SAVE. The target limits can only be "
+            "set inside what the helper and the Magician allow; anything outside is "
+            "corrected and listed below."))
+        body = QWidget(); lay = QVBoxLayout(body)
+        self.spin = {}
+        groups = {}
+        gb_style = "QGroupBox{border:1px solid #2d343f;margin-top:10px;padding-top:8px;}"
+        for (g, name, sub, label, kind, lo, hi, st, unit) in RS.FIELDS:
+            if g not in groups:
+                box = QGroupBox(g); box.setStyleSheet(gb_style)
+                groups[g] = QFormLayout(box); lay.addWidget(box)
+            w = QSpinBox() if kind == "int" else QDoubleSpinBox()
+            w.setRange(lo, hi); w.setSingleStep(st)
+            if kind == "float":
+                w.setDecimals(2 if st < 0.1 else 1)
+            if unit:
+                w.setSuffix(" " + unit)
+            w.setValue(RS.get_value(self.rc, name, sub))
+            groups[g].addRow(label, w)
+            self.spin[(name, sub)] = w
+        box = QGroupBox("WHAT EACH GESTURE DOES (one step; 0 = not used)")
+        box.setStyleSheet(gb_style)
+        form = QFormLayout(box); lay.addWidget(box)
+        self.step = {}
+        for gname, act in self.rc.GESTURE_ACTIONS.items():
+            if not act or not any(k in act for k, *_ in RS.STEP_KEYS):
+                continue
+            row = QHBoxLayout()
+            for key, label, unit, lo, hi in RS.STEP_KEYS:
+                w = QDoubleSpinBox(); w.setRange(lo, hi); w.setDecimals(1)
+                w.setSuffix(" " + unit); w.setValue(float(act.get(key, 0.0)))
+                row.addWidget(QLabel(label)); row.addWidget(w)
+                self.step[(gname, key)] = w
+            form.addRow(gname, row)
+        lay.addStretch(1)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(body)
+        outer.addWidget(scroll, 1)
+        self.speed_note = self._muted("")
+        outer.addWidget(self.speed_note)
+        self.msg = self._muted("")
+        outer.addWidget(self.msg)
+        row = QHBoxLayout()
+        for text, fn in (("APPLY", self.on_apply), ("APPLY + SAVE", self.on_save),
+                         ("DEFAULTS", self.on_defaults), ("CLOSE", self.close)):
+            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
+        outer.addLayout(row)
+        self.spin[("BRIDGE_SPEED_PERCENT", None)].valueChanged.connect(self._speed_hint)
+        self._speed_hint()
+
+    @staticmethod
+    def _muted(text):
+        l = QLabel(text); l.setWordWrap(True); l.setStyleSheet("color:" + MUTED + ";")
+        return l
+
+    def _speed_hint(self, *_):
+        v = self.spin[("BRIDGE_SPEED_PERCENT", None)].value()
+        self.speed_note.setText(
+            "Robot speed: " + ("slow - fine for first tests." if v <= 20 else
+                               "MEDIUM - keep your hand at the power switch." if v <= 50 else
+                               "FAST - the arm crosses the workspace in about a second; "
+                               "clear the area."))
+
+    def _collect(self):
+        return ({k: w.value() for k, w in self.spin.items()},
+                {k: w.value() for k, w in self.step.items()})
+
+    def _push(self, notes):
+        c, rc = self.ctl, self.rc
+        if c.use_robot and c.link.state == "connected":
+            c.link.set_speed(rc.BRIDGE_SPEED_PERCENT)
+        bad = c.arm.outside_limits()
+        text = ""
+        if notes:
+            text += "Corrected: " + "; ".join(notes) + "\n"
+        if bad:
+            text += ("The current target is outside the new limits: " + "; ".join(bad)
+                     + " - moves further out are refused until it is back inside.")
+        self.msg.setText(text or "Applied.")
+        p = self.parent()
+        if p is not None and hasattr(p, "lbl_rules"):
+            p.lbl_rules.setText(p._rules_text())
+
+    def on_apply(self):
+        vals, steps = self._collect()
+        self._push(self.RS.apply(self.rc, vals, steps))
+        self._reload()
+
+    def on_save(self):
+        self.on_apply()
+        try:
+            self.RS.save(self.rc)
+            self.msg.setText(self.msg.text() + "\nSaved to robot_settings.json.")
+        except OSError as exc:
+            self.msg.setText(self.msg.text() + "\nCould not save: " + str(exc))
+
+    def on_defaults(self):
+        self.RS.reset_defaults(self.rc)
+        self._reload()
+        self._push([])
+        self.msg.setText("Back to the values in robot_config.py (not saved until APPLY + SAVE).")
+
+    def _reload(self):
+        for (name, sub), w in self.spin.items():
+            w.setValue(self.RS.get_value(self.rc, name, sub))
+        for (g, key), w in self.step.items():
+            w.setValue(float(self.rc.GESTURE_ACTIONS[g].get(key, 0.0)))

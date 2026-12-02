@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import math
+import zlib
 import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
                                QPlainTextEdit, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget,
-                               QHeaderView, QAbstractItemView)
+                               QHeaderView, QAbstractItemView, QSizePolicy)
 
-from arm import ArmModel
+from arm import ArmModel, Z0
 from arm3d import Arm3DView
 from dialogs import CalibDialog, ModelsDialog
 
@@ -24,7 +25,8 @@ PALETTE = {"REST": "#6b7280", "FIST": "#ef4444", "OPEN": "#22c55e",
 def colour(label):
     if label in PALETTE:
         return QColor(PALETTE[label])
-    h = (hash(label) % 360)
+    c = zlib.crc32(label.encode("utf-8"))                # stable between runs (hash() is not)
+    h = ((c ^ (c >> 11)) * 2654435761 % 2 ** 32) % 360   # mixed: similar names get different hues
     return QColor.fromHsv(h, 160, 220)
 
 
@@ -150,22 +152,24 @@ class ArmView(QWidget):
         p.setPen(QPen(QColor("#394150"), 1)); p.drawLine(P(-10, 0), P(330, 0))
         pen = QPen(QColor("#394150")); pen.setStyle(Qt.DashLine); p.setPen(pen)
         z0, z1 = lim["z_mm"]; r0, r1 = lim["reach_mm"]
-        p.drawRect(QRectF(P(r0, z1), P(r1, z0)))
+        rs = [r0 + (r1 - r0) * i / 20 for i in range(21)]
+        top = [P(rr, self.arm.z_max(rr) + Z0) for rr in rs]     # real ceiling (joint limits)
+        p.drawPolygon(QPolygonF(top + [P(r1, z0 + Z0), P(r0, z0 + Z0)]))
         sh = self.arm.shown
-        pts = ArmModel.profile(sh["reach"], sh["z"])
+        pts = ArmModel.chain(sh["reach"], sh["z"])       # base .. shoulder .. wrist, knee, tip
         p.setPen(QPen(QColor("#60a5fa"), 7, Qt.SolidLine, Qt.RoundCap))
         for a, b in zip(pts, pts[1:]):
             p.drawLine(P(*a), P(*b))
         p.setPen(Qt.NoPen)
         p.setBrush(QColor("#9ca3af"))
-        for q in pts[1:3]:
+        for q in pts[1:4]:
             p.drawEllipse(P(*q), 6, 6)
         p.setBrush(QColor("#ef4444" if self.arm.grip_shown else "#22c55e"))
-        p.drawEllipse(P(*pts[3]), 8, 8)
+        p.drawEllipse(P(*pts[5]), 8, 8)
         # target
         tg = self.arm.target
         p.setPen(QPen(QColor("#4b5563"), 2)); p.setBrush(Qt.NoBrush)
-        p.drawEllipse(P(tg["reach"], tg["z"]), 10, 10)
+        p.drawEllipse(P(tg["reach"], tg["z"] + Z0), 10, 10)
 
 
 def _card(title):
@@ -192,21 +196,52 @@ class MainWindow(QWidget):
         self.lbl_src = QLabel(); self.lbl_model = QLabel(); self.lbl_link = QLabel()
         for l in (self.lbl_src, self.lbl_model, self.lbl_link):
             l.setStyleSheet(f"color:{MUTED};")
+            l.setWordWrap(True)                      # a long status line must never widen
+            l.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)   # the window
         col = QVBoxLayout()
         for l in (self.lbl_src, self.lbl_model, self.lbl_link):
             col.addWidget(l)
         bar.addLayout(col, 1)
         self.btn_en = QPushButton(); self.btn_en.setCheckable(True)
-        self.btn_en.clicked.connect(lambda c: ctl.set_enabled(c))
+        self.btn_en.clicked.connect(self._toggle_actions)
         self.btn_cal = QPushButton("CALIBRATE")
         self.btn_cal.clicked.connect(self._open_calibration)
+        self.btn_settings = QPushButton("SETTINGS")
+        self.btn_settings.setToolTip("speed, limits, when a gesture counts, step sizes")
+        self.btn_settings.clicked.connect(self._open_settings)
+        self.btn_rec = QPushButton(); self.btn_rec.setCheckable(True)
+        self.btn_rec.setToolTip("gesture recognition ON/OFF - the TEST buttons work either way")
+        self.btn_rec.clicked.connect(lambda c: ctl.set_recognition(c))
+        self.btn_full = QPushButton("NORMAL SIZE")
+        self.btn_full.setToolTip("switch between full screen and a normal window (F11)")
+        self.btn_full.clicked.connect(self._toggle_full)
+        self.btn_rc_robot = QPushButton("RECONNECT ROBOT")
+        self.btn_rc_robot.clicked.connect(ctl.reconnect_robot)
+        self.btn_rc_myo = QPushButton("RECONNECT ARMBAND")
+        self.btn_rc_myo.clicked.connect(ctl.reconnect_armband)
+        for b in (self.btn_rc_robot, self.btn_rc_myo):
+            b.setStyleSheet("background:#a16207;font-weight:bold;")
+            b.hide()
         self.btn_models = QPushButton("MODELS")
         self.btn_models.clicked.connect(self._open_models)
         self._dlg_cal = self._dlg_models = None
         self.btn_home = QPushButton("HOME"); self.btn_home.clicked.connect(ctl.home)
         self.btn_clear = QPushButton("CLEAR HISTORY")
         self.btn_clear.clicked.connect(ctl.history.clear)
-        for b in (self.btn_en, self.btn_models, self.btn_cal, self.btn_home, self.btn_clear):
+        self.btn_stop = QPushButton("STOP")
+        self.btn_stop.setStyleSheet("background:#991b1b;font-weight:bold;")
+        self.btn_stop.clicked.connect(ctl.stop_robot)
+        self.btn_hr = QPushButton("HOME ROBOT")
+        self.btn_hr.clicked.connect(self._home_robot)
+        self.btn_alarm = QPushButton("CLEAR ALARM")
+        self.btn_alarm.clicked.connect(ctl.clear_robot_alarms)
+        self.btn_pose = QPushButton("READ POSE")
+        self.btn_pose.setToolTip("re-read the robot's real pose into the target")
+        self.btn_pose.clicked.connect(ctl.recheck_pose)
+        row = [self.btn_rc_robot, self.btn_rc_myo, self.btn_rec, self.btn_en, self.btn_settings, self.btn_full, self.btn_models, self.btn_cal, self.btn_home, self.btn_clear]
+        if ctl.use_robot:
+            row = [self.btn_stop, self.btn_en, self.btn_hr, self.btn_pose, self.btn_alarm] + row
+        for b in row:
             bar.addWidget(b)
         root.addLayout(bar)
         self.banner = QLabel(""); self.banner.setAlignment(Qt.AlignCenter)
@@ -232,10 +267,27 @@ class MainWindow(QWidget):
         self.strip = Strip(rc); lay.addWidget(self.strip)
         left.addWidget(box)
 
+        box, lay = _card("TEST GESTURE  (runs the gesture's action - no armband needed)")
+        grow = QHBoxLayout()
+        for g, a in rc.GESTURE_ACTIONS.items():
+            if not a:
+                continue
+            b = QPushButton(g)
+            b.setStyleSheet(f"background:{colour(g).darker(220).name()};")
+            b.clicked.connect(lambda _c=False, g=g: ctl.trigger(g))
+            grow.addWidget(b)
+        lay.addLayout(grow)
+        left.addWidget(box)
+
         # middle: arm
         mid = QVBoxLayout(); body.addLayout(mid, 5)
         box, lay = _card("ARM " + ("(simulation)" if rc.TARGET == "simulation"
-                                   else "(target pose; robot follows)"))
+                                   else "(live pose of the real robot)"))
+        self.lbl_state = QLabel("")
+        self.lbl_state.setAlignment(Qt.AlignCenter)
+        self.lbl_state.setWordWrap(True)
+        sf = QFont(); sf.setPointSize(12); sf.setBold(True); self.lbl_state.setFont(sf)
+        lay.addWidget(self.lbl_state)
         self.arm_view = ArmView(ctl.arm, rc)
         self.arm_3d = Arm3DView(ctl.arm, rc)
         self.btn_view = QPushButton("2D VIEW")
@@ -246,6 +298,8 @@ class MainWindow(QWidget):
             self.arm_view.hide()
             lay.addWidget(self.btn_view)
         self.lbl_pose = QLabel(); self.lbl_pose.setStyleSheet(f"color:{MUTED};")
+        self.lbl_pose.setWordWrap(True)
+        self.lbl_pose.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         lay.addWidget(self.lbl_pose)
         mid.addWidget(box, 1)
         box, lay = _card("ACTION RULES")
@@ -275,6 +329,37 @@ class MainWindow(QWidget):
         self._t = time.perf_counter()
         self.timer.start(40)
         self.resize(1400, 780)
+        from PySide6.QtGui import QShortcut, QKeySequence
+        QShortcut(QKeySequence("F11"), self, activated=self._toggle_full)
+        QShortcut(QKeySequence("Esc"), self, activated=self._leave_full)
+
+    def start_fullscreen(self):
+        self.showFullScreen()
+        self.btn_full.setText("NORMAL SIZE")
+
+    def _leave_full(self):
+        if self.isFullScreen():
+            self._toggle_full()
+
+    def _toggle_full(self):
+        if self.isFullScreen():
+            self.showNormal()
+            self.resize(1400, 780)
+            self.btn_full.setText("FULL SCREEN")
+        else:
+            self.showFullScreen()
+            self.btn_full.setText("NORMAL SIZE")
+
+    def _home_robot(self):
+        from PySide6.QtWidgets import QMessageBox
+        r = QMessageBox.question(
+            self, "Home the robot",
+            "The arm will MOVE to its home position.\n\nIs the workspace clear "
+            "(nothing under the arm, hand near the power switch)?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r == QMessageBox.Yes:
+            self.ctl.home_robot()
+            self.ctl.recheck_pose()
 
     def _toggle_view(self):
         three = self.arm_3d.isVisible()
@@ -289,6 +374,19 @@ class MainWindow(QWidget):
         if c.calib.active:
             self._dlg_cal = CalibDialog(c, self)
             self._dlg_cal.show()
+
+    def _toggle_actions(self, on):
+        if self.ctl.set_enabled(on) is False:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(self, "Actions cannot be switched on",
+                                "The robot will not move yet: "
+                                + (self.ctl.error or "unknown reason"))
+
+    def _open_settings(self):
+        from dialogs import SettingsDialog
+        if getattr(self, '_dlg_settings', None) is None or not self._dlg_settings.isVisible():
+            self._dlg_settings = SettingsDialog(self.ctl, self)
+        self._dlg_settings.show(); self._dlg_settings.raise_()
 
     def _open_models(self):
         if self._dlg_models is None or not self._dlg_models.isVisible():
@@ -307,7 +405,8 @@ class MainWindow(QWidget):
             if a.get("z_mm"): bits.append(f"z {a['z_mm']:+g} mm")
             if a.get("grip"): bits.append("gripper " + a["grip"])
             if a.get("home"): bits.append("home")
-            lines.append(f"{g}: " + ", ".join(bits))
+            lines.append(f"{g}: " + ", ".join(bits)
+                         + ("   (button only)" if g in getattr(rc, "BUTTON_ONLY", ()) else ""))
         rep = f"repeat every {rc.REPEAT_S:g} s" if rc.REPEAT_S else "once per gesture"
         lines.append(f"cooldown {rc.COOLDOWN_S:g} s, same gesture again after "
                      f"{getattr(rc, 'SAME_GESTURE_WAIT_S', 0):g} s, {rep}")
@@ -326,7 +425,7 @@ class MainWindow(QWidget):
         c, rc = self.ctl, self.rc
         self.lbl_src.setText(f"signal: {c.source.status}   |   status: {c.status}"
                              + (f"   |   {c.error}" if c.error else ""))
-        self.lbl_model.setText(f"classifier: {rc.CLASSIFIER.upper()}   "
+        self.lbl_model.setText(f"classifier: {'NONE' if rc.SOURCE == 'manual' else rc.CLASSIFIER.upper()}   "
                                f"{c.model_text}   ({c.rate:.1f} answers/s)")
         cal, cl = c.calib, c.classifier
         note = getattr(cl, "calibration_note", "")
@@ -368,9 +467,26 @@ class MainWindow(QWidget):
         t = c.arm.target
         x, y, z = c.arm.cartesian()
         self.lbl_pose.setText(f"base {t['base']:.0f}°   reach {t['reach']:.0f} mm   "
-                              f"z {t['z']:.0f} mm   gripper "
-                              f"{'closed' if c.arm.grip_closed else 'open'}   "
+                              f"z {t['z']:.0f} mm   {'suction' if rc.END_EFFECTOR == 'suction' else 'gripper'} "
+                              f"{('ON' if c.arm.grip_closed else 'OFF') if rc.END_EFFECTOR == 'suction' else ('closed' if c.arm.grip_closed else 'open')}   "
                               f"→ x {x:.0f}  y {y:.0f}")
+        kind, text = c.robot_state
+        col = {"ok": "#15803d", "moving": "#1d4ed8", "homing": "#1d4ed8", "alarm": "#b91c1c",
+               "stale": "#a16207", "off": "#374151"}[kind]
+        self.lbl_state.setText(text)
+        self.lbl_state.setStyleSheet(f"background:{col};color:white;border-radius:6px;padding:6px;")
+        self.arm_3d.frame = QColor(col) if rc.TARGET != "simulation" else None
+        self.btn_rec.blockSignals(True)
+        self.btn_rec.setChecked(c.recognition)
+        self.btn_rec.setText("RECOGNITION: ON" if c.recognition else "RECOGNITION: OFF")
+        self.btn_rec.setStyleSheet("background:#166534;" if c.recognition else "background:#7f1d1d;")
+        self.btn_rec.blockSignals(False)
+        self.btn_rc_robot.setVisible(bool(c.use_robot and c.link.state != "connected"))
+        self.btn_rc_robot.setText("RECONNECTING ..." if c._reconnecting["robot"] else "RECONNECT ROBOT")
+        self.btn_rc_robot.setEnabled(not c._reconnecting["robot"])
+        self.btn_rc_myo.setVisible(bool(c.armband_missing))
+        self.btn_rc_myo.setText("RECONNECTING ..." if c._reconnecting["armband"] else "RECONNECT ARMBAND")
+        self.btn_rc_myo.setEnabled(not c._reconnecting["armband"])
         self.arm_view.update(); self.arm_3d.update()
         self._fill_table()
         self._fill_log()
