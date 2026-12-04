@@ -82,7 +82,11 @@ class CalibDialog(QDialog):
         self.steps.setStyleSheet(f"QListWidget{{background:{PANEL};border:0;}}")
         self.steps.itemDoubleClicked.connect(self._goto)
         self.msg = QLabel(""); self.msg.setWordWrap(True)
-        for w in (self.title, self.sub, self.big, self.bars,
+        self.alert = QLabel(""); self.alert.setWordWrap(True)
+        self.alert.setStyleSheet("background:#7f1d1d;color:#fff;font-size:15px;"
+                                 "font-weight:bold;padding:8px;")
+        self.alert.hide()
+        for w in (self.title, self.alert, self.sub, self.big, self.bars,
                   QLabel("takes (double-click one to redo it):"), self.steps, self.msg):
             lay.addWidget(w)
         row = QHBoxLayout()
@@ -115,6 +119,9 @@ class CalibDialog(QDialog):
 
     def refresh(self):
         c = self.ctl.calib
+        text = c.alert
+        self.alert.setText(("⚠  " + text) if text else "")
+        self.alert.setVisible(bool(text))
         if not c.active:
             if c.result:
                 self.msg.setText(c.result)

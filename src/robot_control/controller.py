@@ -332,6 +332,7 @@ class Controller:
             self.effective = self.gate.feed(res.label, res.confidence, now,
                                             res.labels)
             self.strip.append((res.label, res.confidence, self.effective))
+            self._plog(res, now)
             self._on_stable(res)
         if self.last is not None and now - self.last_answer_t > rc.PREDICTION_TIMEOUT_S:
             self.gate.to_rest(now)
@@ -350,6 +351,28 @@ class Controller:
         self._push_pose()
 
     # -- internals ---------------------------------------------------------
+    def _plog(self, res, now, fired=None):
+        """One JSON line per classifier answer -> robot_control/logs/predictions_*.jsonl
+        (what the model said, what the gate made of it). Off: LOG_PREDICTIONS = False."""
+        if not getattr(self.rc, "LOG_PREDICTIONS", True):
+            return
+        try:
+            if getattr(self, "_plog_fh", None) is None:
+                folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+                os.makedirs(folder, exist_ok=True)
+                self._plog_fh = open(os.path.join(
+                    folder, time.strftime("predictions_%Y%m%d-%H%M%S.jsonl")),
+                    "a", encoding="utf-8")
+            probs = {l: round(float(p), 3) for l, p in zip(res.labels, res.probabilities)}
+            self._plog_fh.write(json.dumps({
+                "t": round(time.time(), 3), "family": res.family, "label": res.label,
+                "conf": round(float(res.confidence), 3), "stable": self.gate.stable,
+                "effective": self.effective, "enabled": self.enabled,
+                "probs": probs}) + "\n")
+            self._plog_fh.flush()
+        except OSError:
+            self.rc.LOG_PREDICTIONS = False
+
     def _conf(self):
         return float(self.last.confidence) if self.last else 0.0
 

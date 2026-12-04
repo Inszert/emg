@@ -73,6 +73,11 @@ class CalibrationDialog(QtWidgets.QDialog):
         self._target = ""
         self._deadline = 0.0
         self._queue: List[str] = []
+        #  Band-orientation check (emg_app.band_check): profiles load once, on a
+        #  thread; the verdict is cached per set of captures.
+        self._profiles = None
+        self._band_key = None
+        self._band_text = ""
 
         self._build()
         self._refresh()
@@ -273,6 +278,10 @@ class CalibrationDialog(QtWidgets.QDialog):
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         row.addWidget(self.mode_combo, 1)
         layout.addLayout(row)
+
+        self.orient_label = make_label("", 12, True, COL_BAD)
+        self.orient_label.setWordWrap(True)
+        layout.addWidget(self.orient_label)
 
         self.warning_label = make_label("", 10, False, COL_WARN)
         self.warning_label.setWordWrap(True)
@@ -584,9 +593,48 @@ class CalibrationDialog(QtWidgets.QDialog):
                                     and bool(self.selected_gesture()))
         self.abort_button.setEnabled(busy or bool(self._queue))
 
+    def _band_alert(self) -> str:
+        """Red text when the sweep says the band is worn differently than when the
+        training data was recorded; "" when it looks right or cannot be judged."""
+        if self._profiles is None:
+            import threading
+            self._profiles = {}
+
+            def work():
+                try:
+                    from emg_app import band_check
+                    self._profiles = band_check.reference_profiles(
+                        self.root, self.person_id) or {}
+                    self._band_key = None
+                except Exception:
+                    self._profiles = {}
+            threading.Thread(target=work, daemon=True).start()
+            return ""
+        if not self._profiles or not self.gesture_blocks:
+            return ""
+        key = (id(self.rest_block), tuple(sorted((g, id(b)) for g, b
+                                                 in self.gesture_blocks.items())),
+               len(self._profiles))
+        if key != self._band_key:
+            from emg_app import band_check
+            rest_q = self.rest_quality()
+            rl = rest_q["levels"] if rest_q["ok"] else None
+            levels = {}
+            for g, b in self.gesture_blocks.items():
+                q = calibration_capture_quality(b, rl)
+                if q["ok"] and q["levels"] is not None:
+                    levels[g] = q["levels"]
+            res = band_check.check_orientation(levels, self._profiles)
+            self._band_text = (res["message"]
+                               if res["status"] in ("wrong", "unclear") else "")
+            self._band_key = key
+        return self._band_text
+
     def _refresh(self) -> None:
         busy = self.phase != self.IDLE
         self._refresh_stream_line()
+        alert = self._band_alert()
+        self.orient_label.setText(("⚠ " + alert) if alert else "")
         for widget in (self.derive_button, self.clear_button,
                        self.mode_combo):
             widget.setEnabled(not busy)

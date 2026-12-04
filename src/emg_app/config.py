@@ -203,6 +203,10 @@ REPETITIONS = 6
 #   "random"       -> fully shuffled                      (best against order effects)
 GESTURE_ORDER = "interleaved"
 
+# Record ONE gesture only, REPETITIONS times in a row ("" = every gesture in
+# GESTURES). Set from the RECORDING PLAN panel; not saved between runs.
+ONLY_GESTURE = ""
+
 # Seed for the shuffling so a session can be reproduced.
 RANDOM_SEED = 42
 

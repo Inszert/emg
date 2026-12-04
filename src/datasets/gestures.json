@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "in_use": [
+    "REST",
+    "FIST",
+    "OPEN",
+    "THUMB_UP",
+    "WAVE_LEFT",
+    "WAVE_RIGHT",
+    "UP",
+    "DOWN"
+  ],
+  "custom": {
+    "UP": "UP: point with your index finger (robot arm forward)",
+    "DOWN": "DOWN: 4 fingers half way in (robot arm back)"
+  },
+  "classifier_off": []
+}

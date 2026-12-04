@@ -2,10 +2,10 @@
   "version": 1,
   "person_id": "Dano",
   "session_id": "",
-  "created_unix": 1796214561.5757651,
-  "created_iso": "2026-12-02T13:29:21.575",
+  "created_unix": 1796343448.1173558,
+  "created_iso": "2026-12-04T01:17:28.117",
   "emg_mode": "filtered",
-  "fs": 49.93610519578166,
+  "fs": 49.63493505261096,
   "channel_names": [
     "CH1",
     "CH2",
@@ -17,126 +17,160 @@
     "CH8"
   ],
   "rest": [
-    26.0,
-    30.0,
+    20.0,
+    22.0,
+    25.0,
+    22.0,
     32.0,
-    37.0,
-    33.0,
-    30.0,
-    29.0,
-    26.0
+    43.0,
+    20.0,
+    19.0
   ],
   "reference": [
-    555.6,
-    524.1999999999999,
-    216.79999999999998,
-    746.4,
-    1046.2,
-    878.0,
-    453.79999999999995,
-    980.8
+    899.8,
+    1023.2,
+    481.8,
+    478.79999999999995,
+    1099.8,
+    801.0,
+    880.8,
+    497.0
   ],
-  "rest_level": 30.375,
-  "reference_level": 675.225,
-  "contrast": 22.22962962962963,
+  "rest_level": 25.375,
+  "reference_level": 770.275,
+  "contrast": 30.35566502463054,
   "target_level": 600.0,
   "n_rest_samples": 150,
-  "n_effort_samples": 622,
+  "n_effort_samples": 875,
   "rest_percentile": 50.0,
   "effort_percentile": 95.0,
   "source": "robot_control_gesture_sweep",
-  "notes": "gesture sweep over 5 gesture(s): FIST, OPEN, THUMB_UP, WAVE_LEFT, WAVE_RIGHT",
+  "notes": "gesture sweep over 7 gesture(s): DOWN, FIST, OPEN, THUMB_UP, UP, WAVE_LEFT, WAVE_RIGHT",
   "device": "Myo armband",
   "arm_worn_on": "right",
   "handedness": "right",
   "gesture_sweep": {
     "gestures": [
+      "DOWN",
       "FIST",
       "OPEN",
       "THUMB_UP",
+      "UP",
       "WAVE_LEFT",
       "WAVE_RIGHT"
     ],
     "rejected": [],
     "per_gesture": {
       "FIST": {
-        "n_samples": 124,
-        "contrast": 14.94,
+        "n_samples": 125,
+        "contrast": 15.968,
         "peak_channel": 7,
         "accepted": true,
         "levels": [
-          140.0,
-          102.85,
-          49.849999999999994,
-          313.49999999999994,
-          214.79999999999995,
-          411.9999999999999,
-          453.79999999999995,
-          375.7
+          391.99999999999983,
+          100.39999999999999,
+          61.0,
+          98.8,
+          297.4,
+          180.8,
+          405.2,
+          400.4
         ]
       },
       "OPEN": {
-        "n_samples": 123,
-        "contrast": 25.656,
+        "n_samples": 125,
+        "contrast": 30.203,
         "peak_channel": 5,
         "accepted": true,
         "levels": [
-          258.9,
-          193.59999999999997,
-          74.89999999999999,
-          547.4,
-          779.3,
-          393.29999999999995,
-          353.79999999999995,
-          253.79999999999998
+          310.3999999999999,
+          126.19999999999993,
+          82.19999999999996,
+          113.19999999999997,
+          766.4,
+          640.0,
+          333.59999999999997,
+          238.2
         ]
       },
       "THUMB_UP": {
         "n_samples": 125,
-        "contrast": 11.391,
-        "peak_channel": 6,
+        "contrast": 10.42,
+        "peak_channel": 1,
         "accepted": true,
         "levels": [
-          117.6,
-          66.0,
-          43.0,
-          237.2,
-          93.0,
-          346.0,
-          200.8,
-          257.8
+          264.4,
+          41.0,
+          35.0,
+          37.0,
+          79.0,
+          231.0,
+          224.8,
+          87.6
         ]
       },
       "WAVE_LEFT": {
         "n_samples": 125,
-        "contrast": 32.29,
-        "peak_channel": 8,
+        "contrast": 40.323,
+        "peak_channel": 2,
         "accepted": true,
         "levels": [
-          555.6,
-          524.1999999999999,
-          216.79999999999998,
-          330.4,
-          207.39999999999998,
-          245.79999999999998,
-          325.8,
-          980.8
+          899.8,
+          1023.2,
+          481.8,
+          80.0,
+          114.8,
+          245.99999999999997,
+          178.0,
+          497.0
         ]
       },
       "WAVE_RIGHT": {
         "n_samples": 125,
-        "contrast": 34.443,
+        "contrast": 43.342,
         "peak_channel": 5,
         "accepted": true,
         "levels": [
-          150.0,
-          161.8,
-          171.0,
-          746.4,
-          1046.2,
-          878.0,
-          291.79999999999995,
-          237.2
+          105.39999999999999,
+          91.0,
+          167.8,
+          478.79999999999995,
+          1099.8,
+          801.0,
+          523.4,
+          181.39999999999998
+        ]
+      },
+      "UP": {
+        "n_samples": 125,
+        "contrast": 27.129,
+        "peak_channel": 5,
+        "accepted": true,
+        "levels": [
+          233.79999999999998,
+          71.8,
+          122.0,
+          425.0,
+          688.3999999999999,
+          425.2,
+          431.0,
+          68.8
+        ]
+      },
+      "DOWN": {
+        "n_samples": 125,
+        "contrast": 34.711,
+        "peak_channel": 7,
+        "accepted": true,
+        "levels": [
+          334.4,
+          95.0,
+          90.8,
+          103.8,
+          412.99999999999994,
+          754.8,
+          880.8,
+          275.79999999999995
         ]
       }
     },

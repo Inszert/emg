@@ -1,0 +1,162 @@
+{
+ "id": "ROB_CONTROL_V2-ml-rf-500-leaf3",
+ "family": "ml",
+ "name": "ROB_CONTROL_V2 RF-500-leaf3",
+ "kind": "random_forest",
+ "description": "ROB_CONTROL_V2: random forest (n_estimators=500, min_samples_leaf=3)  Fitted on ALL windows of Dano, Betka, Bruno, Miso (not leave-one-person-out, so no subject-independent score); 8 gestures incl. POINT and FINGERS_IN_HLAFWAY, which only Dano recorded.",
+ "file": "model.joblib",
+ "params": null,
+ "size_bytes": 28289405,
+ "scores": {
+  "window_acc": null,
+  "window_acc_std": null,
+  "macro_f1": null,
+  "vote_acc": null,
+  "per_person": {},
+  "seeds": 1,
+  "seed_std": null,
+  "protocol": "NOT cross-validated across people: fitted once on all windows of Dano, Betka, Bruno, Miso. POINT and FINGERS_IN_HLAFWAY exist for Dano only.",
+  "n_people": 4,
+  "cross_validated": false,
+  "recording_grouped_cv": {
+   "window_acc": 0.9762183692596064,
+   "per_class_recall": {
+    "DOWN": 0.9935137553120107,
+    "FIST": 0.937447168216399,
+    "OPEN": 0.9740963855421687,
+    "REST": 0.9963570127504554,
+    "THUMB_UP": 0.9775132275132276,
+    "UP": 0.9687822497420021,
+    "WAVE_LEFT": 0.9651627641347801,
+    "WAVE_RIGHT": 0.9737015121630507
+   },
+   "confusion_matrix": [
+    [
+     4442,
+     0,
+     7,
+     0,
+     0,
+     19,
+     0,
+     3
+    ],
+    [
+     1,
+     1109,
+     4,
+     20,
+     24,
+     25,
+     0,
+     0
+    ],
+    [
+     14,
+     13,
+     1617,
+     1,
+     1,
+     6,
+     0,
+     8
+    ],
+    [
+     0,
+     0,
+     0,
+     1094,
+     4,
+     0,
+     0,
+     0
+    ],
+    [
+     19,
+     8,
+     1,
+     4,
+     1478,
+     2,
+     0,
+     0
+    ],
+    [
+     33,
+     29,
+     4,
+     0,
+     22,
+     3755,
+     2,
+     31
+    ],
+    [
+     0,
+     0,
+     0,
+     55,
+     6,
+     0,
+     1690,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0,
+     0,
+     39,
+     0,
+     1481
+    ]
+   ],
+   "note": "recording-grouped 5-fold, same people in train and test: OPTIMISTIC, not a generalisation estimate (CLAUDE.md 8f)"
+  }
+ },
+ "latency_ms": 24.7104000300169,
+ "latency_note": "predict_proba of one row, 1 thread, machine not idle",
+ "setup": {
+  "window_s": 1.0,
+  "overlap": 0.75,
+  "representation": "bandpass",
+  "freq_features": false,
+  "feature_set": "level"
+ },
+ "trained_with": {
+  "augment": [],
+  "adapt": false,
+  "calibration": "affine"
+ },
+ "compat": {
+  "labels": [
+   "DOWN",
+   "FIST",
+   "OPEN",
+   "REST",
+   "THUMB_UP",
+   "UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ],
+  "fs": 60.0,
+  "window_s": 1.0,
+  "window_samples": 60,
+  "representation": "bandpass",
+  "feature_set": "level",
+  "freq_features": false,
+  "calibration_mode": "affine",
+  "adaptation_mode": "off"
+ },
+ "n_windows": 17072,
+ "created_iso": "2026-12-04T00:56:55.197",
+ "rob_control": "V2",
+ "trained_on_persons": [
+  "Dano",
+  "Betka",
+  "Bruno",
+  "Miso"
+ ],
+ "data_digest": "502ce791b6ec6f29"
+}

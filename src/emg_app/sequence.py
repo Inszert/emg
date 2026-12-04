@@ -58,7 +58,10 @@ def build_plan(gestures=None, repetitions: int = None, order: str = None,
     next round, so fatigue and electrode drift are spread evenly across the
     label set instead of being baked into whichever gesture came last.
     """
-    gestures = list(gestures if gestures is not None else cfg.GESTURES)
+    if gestures is None:
+        only = getattr(cfg, "ONLY_GESTURE", "")
+        gestures = [only] if only and only in cfg.GESTURES else cfg.GESTURES
+    gestures = list(gestures)
     repetitions = int(cfg.REPETITIONS if repetitions is None else repetitions)
     order = (order or cfg.GESTURE_ORDER).lower()
     rng = random.Random(cfg.RANDOM_SEED if seed is None else seed)

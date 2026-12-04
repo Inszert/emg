@@ -1,0 +1,99 @@
+23:40:30 ROB_CONTROL_V1: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+23:40:33 ML windows 1907, labels {'FINGERS_IN_HLAFWAY': 211, 'FIST': 223, 'OPEN': 268, 'POINT': 203, 'REST': 266, 'THUMB_UP': 200, 'WAVE_LEFT': 279, 'WAVE_RIGHT': 257}, recordings 232, calibration affine
+23:40:33 who recorded what: {'FINGERS_IN_HLAFWAY': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'POINT': ['Dano'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+23:40:34 [ROB_CONTROL_V1-ml-rf-500-leaf3] fitting ...
+23:40:40 [ROB_CONTROL_V1-ml-rf-500-leaf3] recording-grouped CV (optimistic): 97.4 %; recall FINGERS_IN_HLAFWAY 97%, FIST 94%, OPEN 97%, POINT 99%, REST 100%, THUMB_UP 98%, WAVE_LEFT 97%, WAVE_RIGHT 98%
+23:40:43 [ROB_CONTROL_V1-ml-rf-500-leaf3] saved (0m09s)
+23:40:43 [ROB_CONTROL_V1-ml-rf-500] fitting ...
+23:40:49 [ROB_CONTROL_V1-ml-rf-500] recording-grouped CV (optimistic): 97.9 %; recall FINGERS_IN_HLAFWAY 98%, FIST 94%, OPEN 97%, POINT 100%, REST 100%, THUMB_UP 98%, WAVE_LEFT 98%, WAVE_RIGHT 98%
+23:40:53 [ROB_CONTROL_V1-ml-rf-500] saved (0m09s)
+23:40:53 [ROB_CONTROL_V1-ml-et-500-leaf3] fitting ...
+23:40:56 [ROB_CONTROL_V1-ml-et-500-leaf3] recording-grouped CV (optimistic): 98.0 %; recall FINGERS_IN_HLAFWAY 98%, FIST 93%, OPEN 98%, POINT 100%, REST 100%, THUMB_UP 98%, WAVE_LEFT 98%, WAVE_RIGHT 98%
+23:40:59 [ROB_CONTROL_V1-ml-et-500-leaf3] saved (0m06s)
+23:40:59 [ROB_CONTROL_V1-nn-gru] fitting on the GPU, 150 epochs ...
+23:40:59 NN windows 3099, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+23:44:46 ROB_CONTROL_V1: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+23:44:46 [ROB_CONTROL_V1-nn-gru] fitting on the GPU, 150 epochs ...
+23:44:47 NN windows 3099, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+23:45:32 [ROB_CONTROL_V1-nn-gru] saved (0m46s)
+23:45:32 done
+00:00:36 ROB_CONTROL_V1: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+00:00:36 [ROB_CONTROL_V1-nn-gru] fitting on the GPU, 150 epochs ...
+00:00:37 NN windows 3099, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+00:01:35 [ROB_CONTROL_V1-nn-gru] saved (0m58s)
+00:01:35 done
+00:02:38 ROB_CONTROL_V1: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+00:02:38 [ROB_CONTROL_V1-nn-gru] fitting on the GPU, 150 epochs ...
+00:02:39 NN windows 3099, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+00:03:32 [ROB_CONTROL_V1-nn-gru] saved (0m53s)
+00:03:32 done
+00:10:19 ROB_CONTROL_V1: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+00:10:19 36 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:02, 10-22T11:45, 11-09T12:56, 11-09T13:15, 11-11T12:17, 11-11T15:40, 11-25T19:13, 11-25T21:02, 11-25T21:13, 12-02T12:53, 12-03T23:13
+00:10:19 held out (never trained on): 12-03T23:51, 12-03T23:56, 12-04T00:06
+00:10:41 ML windows 12299, labels {'FINGERS_IN_HLAFWAY': 2743, 'FIST': 943, 'OPEN': 1312, 'POINT': 2639, 'REST': 890, 'THUMB_UP': 1184, 'WAVE_LEFT': 1383, 'WAVE_RIGHT': 1205}, recordings 232, calibration affine
+00:10:41 who recorded what: {'FINGERS_IN_HLAFWAY': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'POINT': ['Dano'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+00:10:41 [ROB_CONTROL_V1-HOLDOUT-ml-rf-500-leaf3] fitting ...
+00:11:13 [ROB_CONTROL_V1-HOLDOUT-ml-rf-500-leaf3] recording-grouped CV (optimistic): 98.8 %; recall FINGERS_IN_HLAFWAY 100%, FIST 96%, OPEN 97%, POINT 99%, REST 100%, THUMB_UP 98%, WAVE_LEFT 98%, WAVE_RIGHT 99%
+00:11:24 [ROB_CONTROL_V1-HOLDOUT-ml-rf-500-leaf3] saved (0m43s)
+00:12:22   HELD-OUT sweep 2026-12-03T23:51:49: 93.6 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 92, np.str_('OPEN'): 92, np.str_('POINT'): 99, np.str_('REST'): 100, np.str_('THUMB_UP'): 50, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:12:22   HELD-OUT sweep 2026-12-03T23:56:09: 99.9 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:12:22   HELD-OUT sweep 2026-12-04T00:06:02: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:12:22 [ROB_CONTROL_V1-HOLDOUT-ml-rf-500] fitting ...
+00:12:53 [ROB_CONTROL_V1-HOLDOUT-ml-rf-500] recording-grouped CV (optimistic): 98.8 %; recall FINGERS_IN_HLAFWAY 100%, FIST 96%, OPEN 97%, POINT 99%, REST 100%, THUMB_UP 98%, WAVE_LEFT 98%, WAVE_RIGHT 99%
+00:13:03 [ROB_CONTROL_V1-HOLDOUT-ml-rf-500] saved (0m40s)
+00:14:00   HELD-OUT sweep 2026-12-03T23:51:49: 90.9 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 87, np.str_('OPEN'): 85, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 46, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 82}
+00:14:00   HELD-OUT sweep 2026-12-03T23:56:09: 98.4 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 84}
+00:14:00   HELD-OUT sweep 2026-12-04T00:06:02: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:14:00 [ROB_CONTROL_V1-HOLDOUT-ml-et-500-leaf3] fitting ...
+00:14:06 [ROB_CONTROL_V1-HOLDOUT-ml-et-500-leaf3] recording-grouped CV (optimistic): 99.4 %; recall FINGERS_IN_HLAFWAY 100%, FIST 98%, OPEN 100%, POINT 100%, REST 100%, THUMB_UP 99%, WAVE_LEFT 98%, WAVE_RIGHT 100%
+00:14:10 [ROB_CONTROL_V1-HOLDOUT-ml-et-500-leaf3] saved (0m10s)
+00:15:07   HELD-OUT sweep 2026-12-03T23:51:49: 96.4 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 98, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 65, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:15:07   HELD-OUT sweep 2026-12-03T23:56:09: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:15:07   HELD-OUT sweep 2026-12-04T00:06:02: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:15:07 [ROB_CONTROL_V1-HOLDOUT-nn-gru] fitting on the GPU, 150 epochs ...
+00:15:08 NN windows 20295, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+00:19:00 [ROB_CONTROL_V1-HOLDOUT-nn-gru] saved (3m53s)
+00:19:01   HELD-OUT sweep 2026-12-03T23:51:49: 95.5 % {np.str_('FINGERS_IN_HLAFWAY'): 99, np.str_('FIST'): 88, np.str_('OPEN'): 93, np.str_('POINT'): 95, np.str_('REST'): 100, np.str_('THUMB_UP'): 83, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 99}
+00:19:01   HELD-OUT sweep 2026-12-03T23:56:09: 95.1 % {np.str_('FINGERS_IN_HLAFWAY'): 99, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 84, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 97, np.str_('WAVE_RIGHT'): 95}
+00:19:01   HELD-OUT sweep 2026-12-04T00:06:02: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:19:01 done
+00:19:54 ROB_CONTROL_V1: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+00:19:54 36 usable Dano sweeps; training on 16: 10-16T19:10, 10-21T22:46, 10-22T10:58, 10-26T12:30, 11-09T12:56, 11-09T13:15, 11-09T13:42, 11-11T12:22, 11-15T22:42, 11-25T20:56, 11-25T21:02, 11-25T21:13, 11-25T21:29, 12-02T13:29, 12-03T23:51, 12-04T00:06
+00:19:54 held out (never trained on): -
+00:20:21 ML windows 15763, labels {'FINGERS_IN_HLAFWAY': 3587, 'FIST': 1183, 'OPEN': 1660, 'POINT': 3451, 'REST': 1098, 'THUMB_UP': 1512, 'WAVE_LEFT': 1751, 'WAVE_RIGHT': 1521}, recordings 232, calibration affine
+00:20:21 who recorded what: {'FINGERS_IN_HLAFWAY': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'POINT': ['Dano'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+00:20:21 [ROB_CONTROL_V1-ml-rf-500-leaf3] fitting ...
+00:21:01 [ROB_CONTROL_V1-ml-rf-500-leaf3] recording-grouped CV (optimistic): 98.7 %; recall FINGERS_IN_HLAFWAY 100%, FIST 93%, OPEN 98%, POINT 99%, REST 100%, THUMB_UP 99%, WAVE_LEFT 99%, WAVE_RIGHT 99%
+00:21:14 [ROB_CONTROL_V1-ml-rf-500-leaf3] saved (0m52s)
+00:21:14 [ROB_CONTROL_V1-ml-rf-500] fitting ...
+00:21:55 [ROB_CONTROL_V1-ml-rf-500] recording-grouped CV (optimistic): 98.8 %; recall FINGERS_IN_HLAFWAY 100%, FIST 93%, OPEN 98%, POINT 99%, REST 100%, THUMB_UP 99%, WAVE_LEFT 99%, WAVE_RIGHT 100%
+00:22:08 [ROB_CONTROL_V1-ml-rf-500] saved (0m53s)
+00:22:08 [ROB_CONTROL_V1-ml-et-500-leaf3] fitting ...
+00:22:15 [ROB_CONTROL_V1-ml-et-500-leaf3] recording-grouped CV (optimistic): 99.5 %; recall FINGERS_IN_HLAFWAY 100%, FIST 98%, OPEN 99%, POINT 100%, REST 100%, THUMB_UP 99%, WAVE_LEFT 99%, WAVE_RIGHT 100%
+00:22:19 [ROB_CONTROL_V1-ml-et-500-leaf3] saved (0m11s)
+00:22:19 [ROB_CONTROL_V1-nn-gru] fitting on the GPU, 150 epochs ...
+00:22:20 NN windows 26027, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+00:27:19 [ROB_CONTROL_V1-nn-gru] saved (4m59s)
+00:27:19 done
+00:27:41   HELD-OUT sweep 2026-12-03T23:13:52: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:27:41   HELD-OUT sweep 2026-12-03T23:51:49: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:27:41   HELD-OUT sweep 2026-12-03T23:56:09: 99.0 % {np.str_('FINGERS_IN_HLAFWAY'): 99, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 92}
+00:27:41   HELD-OUT sweep 2026-12-04T00:06:02: 100.0 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 100, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+00:55:19 ROB_CONTROL_V2: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+00:55:19 38 usable Dano sweeps; training on 16: 10-16T19:10, 10-21T22:46, 10-22T10:58, 10-26T12:30, 11-09T13:03, 11-09T13:15, 11-11T12:17, 11-11T15:40, 11-25T19:13, 11-25T20:58, 11-25T21:07, 11-25T21:26, 12-02T13:29, 12-03T23:13, 12-04T00:06, 12-04T00:39
+00:55:19 held out (never trained on): -
+00:55:49 ML windows 17072, labels {'DOWN': 4471, 'FIST': 1183, 'OPEN': 1660, 'REST': 1098, 'THUMB_UP': 1512, 'UP': 3876, 'WAVE_LEFT': 1751, 'WAVE_RIGHT': 1521}, recordings 246, calibration affine
+00:55:49 who recorded what: {'DOWN': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'UP': ['Dano'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+00:55:49 [ROB_CONTROL_V2-ml-rf-500-leaf3] fitting ...
+00:56:40 [ROB_CONTROL_V2-ml-rf-500-leaf3] recording-grouped CV (optimistic): 97.6 %; recall DOWN 99%, FIST 94%, OPEN 97%, REST 100%, THUMB_UP 98%, UP 97%, WAVE_LEFT 97%, WAVE_RIGHT 97%
+00:56:55 [ROB_CONTROL_V2-ml-rf-500-leaf3] saved (1m05s)
+00:56:55 [ROB_CONTROL_V2-ml-rf-500] fitting ...
+00:57:47 [ROB_CONTROL_V2-ml-rf-500] recording-grouped CV (optimistic): 97.8 %; recall DOWN 99%, FIST 93%, OPEN 97%, REST 100%, THUMB_UP 98%, UP 97%, WAVE_LEFT 97%, WAVE_RIGHT 97%
+00:58:02 [ROB_CONTROL_V2-ml-rf-500] saved (1m07s)
+00:58:02 [ROB_CONTROL_V2-ml-et-500-leaf3] fitting ...
+00:58:11 [ROB_CONTROL_V2-ml-et-500-leaf3] recording-grouped CV (optimistic): 98.4 %; recall DOWN 100%, FIST 96%, OPEN 97%, REST 100%, THUMB_UP 98%, UP 98%, WAVE_LEFT 98%, WAVE_RIGHT 99%
+00:58:15 [ROB_CONTROL_V2-ml-et-500-leaf3] saved (0m13s)
+00:58:15 [ROB_CONTROL_V2-nn-gru] fitting on the GPU, 150 epochs ...
+00:58:16 NN windows 28305, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+01:03:41 [ROB_CONTROL_V2-nn-gru] saved (5m25s)
+01:03:41 done

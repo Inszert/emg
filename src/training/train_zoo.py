@@ -516,7 +516,8 @@ def fit_nn(eid, kind, D, sc, scores, folder, args, augment, adapt):
         "recording_vote_accuracy": scores["vote_acc"],
         "n_recordings_voted": int(len(set(D["uid"].tolist()))),
         "n_splits": len(people),
-        "fold_accuracies": [scores["per_person"][p] for p in people],
+        "fold_accuracies": [scores["per_person"][p] for p in people
+                            if p in scores["per_person"]],
         "confusion_matrix": sc["confusion_matrix"],
         "n_windows": int(len(D["y"])),
         "n_parameters": nn_arch.count_parameters(model),

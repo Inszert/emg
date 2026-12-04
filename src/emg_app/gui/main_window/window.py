@@ -726,7 +726,7 @@ class MainWindow(SessionMixin, RecordingsMixin, LabelingMixin, TakesMixin,
             labelling and self.plot.selection_bounds() is not None)
         self.undo_label_button.setEnabled(labelling and bool(self.plot.marks))
         for widget in (self.person_edit, self.session_edit, self.reps_spin,
-                       self.order_combo):
+                       self.order_combo, self.only_combo):
             widget.setEnabled(not self.sequence.running)
 
         # ---- visibility ------------------------------------------------

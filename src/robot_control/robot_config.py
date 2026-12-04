@@ -103,6 +103,11 @@ GESTURE_ACTIONS = {
     # Arm forward / back (reach). BUTTON ONLY for now - see BUTTON_ONLY below.
     "ARM_FORWARD": {"reach_mm": +20},
     "ARM_BACK":    {"reach_mm": -20},
+    # Trained on the armband (ROB_CONTROL_V1 models, 2026-12-03) - NOT button only:
+    # (POINT / FINGERS_IN_HLAFWAY were renamed UP / DOWN on 2026-12-04 and are being
+    #  re-recorded; the models must be retrained before these two answer.)
+    "UP":   {"reach_mm": +20},   # arm forward
+    "DOWN": {"reach_mm": -20},   # arm back
 }
 # Gestures that only the TEST GESTURE buttons may run. The classifier / net has not been
 # trained on them yet, and even if it ever answered one, it would NOT move the robot.

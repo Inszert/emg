@@ -15,6 +15,8 @@ accept / save / cancel.
 """
 from __future__ import annotations
 
+import os
+import threading
 import time
 
 import numpy as np
@@ -32,6 +34,8 @@ class Calibrator:
         self.seconds_left = 0.0
         self.result = ""
         self.result_ok = None
+        self.profiles = None      # training profiles for the band-orientation check
+        self.orientation = None   # latest emg_app.band_check.check_orientation()
         self.live = None          # per-channel level right now (np array)
         self._t0 = 0.0
         self._dur = 0.0
@@ -47,7 +51,40 @@ class Calibrator:
     def rest_limit(self):
         return float(self.cfg.CALIBRATION_MAX_REST_LEVEL)
 
+    @property
+    def alert(self):
+        """Text to show in red when the band looks worn differently than when the
+        training data was recorded ("" = nothing to say)."""
+        o = self.orientation
+        return o["message"] if o and o["status"] in ("wrong", "unclear") else ""
+
+    def _load_profiles(self):
+        def work():
+            try:
+                from emg_app import band_check
+                root = os.path.join(self.cfg.PROJECT_DIR, self.cfg.DATA_FOLDER)
+                self.profiles = band_check.reference_profiles(
+                    root, self.cfg.PERSON_ID) or {}
+            except Exception:
+                self.profiles = {}
+        threading.Thread(target=work, daemon=True).start()
+
+    def _check_band(self):
+        """Re-judge the band's orientation from every usable take so far."""
+        if not self.profiles:
+            return
+        try:
+            from emg_app import band_check
+            levels = {k: t["levels"] for k, t in self.takes.items()
+                      if k != "REST" and t.get("ok") and t.get("levels") is not None}
+            self.orientation = band_check.check_orientation(levels, self.profiles)
+        except Exception:
+            self.orientation = None
+
     def start(self):
+        self.orientation = None
+        if self.profiles is None:
+            self._load_profiles()
         self.steps = ["REST"] + self.gestures()
         self.i, self.takes = 0, {}
         self.result, self.result_ok = "", None
@@ -133,6 +170,8 @@ class Calibrator:
                f"{len(sweep.get('gestures', []))} gesture(s)")
         if sweep.get("rejected"):
             msg += "; too weak, ignored: " + ", ".join(sweep["rejected"])
+        if self.alert:
+            msg += "   !! WARNING: " + self.alert
         self.result, self.result_ok = msg, True
         self.classifier.reload_calibration()
         return True
@@ -185,6 +224,9 @@ class Calibrator:
             self.takes[lab] = {"block": block, "q": q, "ok": bool(q["ok"]),
                                "warn": False, "note": note,
                                "levels": q.get("levels")}
+            self._check_band()
+            if self.alert:
+                self.takes[lab]["note"] += "   ! BAND ORIENTATION - see the red text"
         self.state = "review"
 
     def step_rows(self):

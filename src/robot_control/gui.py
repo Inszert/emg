@@ -19,7 +19,8 @@ from dialogs import CalibDialog, ModelsDialog
 BG, PANEL, TEXT, MUTED = "#14171c", "#1c2027", "#e6e9ee", "#8b94a3"
 PALETTE = {"REST": "#6b7280", "FIST": "#ef4444", "OPEN": "#22c55e",
            "THUMB_UP": "#f59e0b", "WAVE_LEFT": "#3b82f6",
-           "WAVE_RIGHT": "#a855f7"}
+           "WAVE_RIGHT": "#a855f7", "UP": "#14b8a6",
+           "DOWN": "#ec4899"}
 
 
 def colour(label):

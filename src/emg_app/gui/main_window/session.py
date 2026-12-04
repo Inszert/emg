@@ -144,25 +144,39 @@ class SessionMixin:
             "optional ones (PINCH, THUMB_OVER_INDEX, POINT), or add your "
             "own.  Ctrl+Shift+G")
         self.gestures_button.clicked.connect(self.edit_gestures)
-        grid.addWidget(self.gestures_button, 4, 0, 1, 4)
+        grid.addWidget(self.gestures_button, 5, 0, 1, 4)
 
         self._gestures_shortcut = QtGui.QShortcut(
             QtGui.QKeySequence("Ctrl+Shift+G"), self)
         self._gestures_shortcut.activated.connect(self.edit_gestures)
 
+        #  One gesture only, repeated REPETITIONS times in a row.
+        self.ONLY_ALL = "(all gestures)"
+        grid.addWidget(make_label("Only gesture", 10, False, COL_TEXT_DIM),
+                       2, 0)
+        self.only_combo = QtWidgets.QComboBox()
+        self.only_combo.addItem(self.ONLY_ALL)
+        self.only_combo.addItems(cfg.GESTURES)
+        self.only_combo.setToolTip(
+            "Record just one gesture, as many times in a row as "
+            "Repetitions says.\n\nLeave on '" + self.ONLY_ALL +
+            "' to record the whole gesture set as usual.")
+        grid.addWidget(self.only_combo, 2, 1, 1, 3)
+
         self.plan_label = make_label("", 10, False, COL_TEXT_DIM)
         self.plan_label.setWordWrap(True)
-        grid.addWidget(self.plan_label, 2, 0, 1, 4)
+        grid.addWidget(self.plan_label, 3, 0, 1, 4)
 
         self.progress_bar = QtWidgets.QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setTextVisible(True)
         self.progress_bar.setFormat("%v / %m")
-        grid.addWidget(self.progress_bar, 3, 0, 1, 4)
+        grid.addWidget(self.progress_bar, 4, 0, 1, 4)
 
         self.next_label = make_label("", 11, True, COL_TEXT)
-        grid.addWidget(self.next_label, 4, 0, 1, 4)
+        grid.addWidget(self.next_label, 6, 0, 1, 4)
 
+        self.only_combo.currentTextChanged.connect(self._refresh_plan_info)
         self.reps_spin.valueChanged.connect(self._refresh_plan_info)
         self.order_combo.currentTextChanged.connect(self._refresh_plan_info)
         self.hold_spin.valueChanged.connect(self._refresh_plan_info)
@@ -290,6 +304,14 @@ class SessionMixin:
                 combo.setCurrentText(keep)
             combo.blockSignals(False)
 
+        keep = self.only_combo.currentText()
+        self.only_combo.blockSignals(True)
+        self.only_combo.clear()
+        self.only_combo.addItem(self.ONLY_ALL)
+        self.only_combo.addItems(chosen)
+        self.only_combo.setCurrentText(keep if keep in chosen else self.ONLY_ALL)
+        self.only_combo.blockSignals(False)
+
         self._refresh_plan_info()
         self._refresh_gesture_counts()
         self._refresh_label_counts()
@@ -359,6 +381,8 @@ class SessionMixin:
     def _refresh_plan_info(self) -> None:
         self._set_global("REPETITIONS", int(self.reps_spin.value()))
         self._set_global("GESTURE_ORDER", self.order_combo.currentText())
+        only = self.only_combo.currentText()
+        self._set_global("ONLY_GESTURE", "" if only == self.ONLY_ALL else only)
         #  Mirrored like the rest: the duration goes into every recording's
         #  config snapshot, so an edit here has to reach the global or the
         #  stored metadata would claim a hold length that never happened.
@@ -367,10 +391,13 @@ class SessionMixin:
         plan = build_plan()
         per_item = (cfg.REST_TIME + cfg.PREPARE_TIME + cfg.COUNTDOWN_TIME + cfg.RECORD_TIME
                     + cfg.POST_GESTURE_MS / 1000.0 + cfg.PAUSE_TIME)
+        used = [cfg.ONLY_GESTURE] if cfg.ONLY_GESTURE in cfg.GESTURES \
+            else list(cfg.GESTURES)
         self.plan_label.setText(
-            f"{len(cfg.GESTURES)} gestures x {self.reps_spin.value()} reps = "
+            f"{len(used)} gesture{'s' if len(used) != 1 else ''} x "
+            f"{self.reps_spin.value()} reps = "
             f"{len(plan)} recordings,  about {fmt_duration(len(plan) * per_item)} "
-            f"({per_item:.1f} s each).  Gestures: {', '.join(cfg.GESTURES)}"
+            f"({per_item:.1f} s each).  Gestures: {', '.join(used)}"
         )
         self.folder_label.setText(
             os.path.relpath(self.writer.session_dir, cfg.PROJECT_DIR)
