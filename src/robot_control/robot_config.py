@@ -76,12 +76,26 @@ CALIBRATE_AT_START = False   # True = begin the sweep as soon as the band is liv
 # =============================================================================
 INTERVAL_MS = None          # how often the classifier runs. None = the EMG app's
                             # own setting (150 ms)
-MIN_CONFIDENCE = 0.75       # below this the answer is treated as REST
-STABLE_PREDICTIONS = 3      # same gesture this many answers in a row before it counts
-CONFIRM_S = 0.3             # ...AND it must stay above MIN_CONFIDENCE for at least this long
-                            # (seconds). Both rules apply: the longer one decides. At the
-                            # default ~150 ms interval 3 answers take ~0.45 s, so set
-                            # STABLE_PREDICTIONS = 1 if you want exactly CONFIRM_S.
+# DECODER: how the classifier's per-window probabilities become "the gesture now".
+#   "hmm"    (default, 2026-12-04) sticky HMM filter (engine.StickyDecoder) over the RAW
+#            per-window probabilities, then the gate below. Median onset->answer latency
+#            0.9 s instead of 1.6 s, and ~25x less time showing a wrong gesture on the way
+#            in (tools/live_sim*.py, doc/ROBOT_CONTROL_V3_REPORT.html).
+#   "legacy" the old chain: the classifier's own moving average of 5 answers, then the gate.
+DECODER = "hmm"
+HMM_STAY = 0.95             # a gesture continues (per answer)
+HMM_TO_REST = 0.25          # ...falls back to REST (cheap: the robot stops repeating promptly)
+HMM_SWITCH = 0.01           # ...jumps straight to ANOTHER gesture (expensive: no phantoms)
+HMM_REST_STAY = 0.93        # REST continues
+# Gate numbers below are the "balanced" profile measured with the HMM. The posterior is
+# sharper than an average of 5 answers, so 0.5 here means more than 0.5 did before.
+# (legacy decoder: use MIN_CONFIDENCE 0.65, STABLE_PREDICTIONS 3, CONFIRM_S 0.3)
+# "fast" profile: STABLE_PREDICTIONS = 1, CONFIRM_S = 0.0  (~0.2 s quicker, still no wrong fires
+#  on the held-out test, but the least tolerant of a noisy band).
+MIN_CONFIDENCE = 0.5        # below this the answer is treated as REST
+STABLE_PREDICTIONS = 2      # same gesture this many answers in a row before it counts
+CONFIRM_S = 0.15            # ...AND it must stay above MIN_CONFIDENCE for at least this long
+                            # (seconds). Both rules apply: the longer one decides.
 PREDICTION_TIMEOUT_S = 2.0  # no fresh answer for this long -> REST (robot holds)
 
 # =============================================================================

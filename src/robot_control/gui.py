@@ -241,6 +241,13 @@ class MainWindow(QWidget):
             b.hide()
         self.btn_models = QPushButton("MODELS")
         self.btn_models.clicked.connect(self._open_models)
+        self.btn_dec = QPushButton()
+        self.btn_dec.setToolTip("DECODER: how the model's answers become 'the gesture now'.\n"
+                                "HMM (default) = sticky HMM filter, faster and fewer phantoms.\n"
+                                "LEGACY = the old moving average of 5 answers.\n"
+                                "Takes effect at once; the choice is remembered.")
+        self.btn_dec.clicked.connect(self._toggle_decoder)
+        self._refresh_decoder_button()
         self._dlg_cal = self._dlg_models = None
         self.btn_home = QPushButton("HOME"); self.btn_home.clicked.connect(ctl.home)
         self.btn_clear = QPushButton("CLEAR HISTORY")
@@ -255,7 +262,7 @@ class MainWindow(QWidget):
         self.btn_pose = QPushButton("READ POSE")
         self.btn_pose.setToolTip("re-read the robot's real pose into the target")
         self.btn_pose.clicked.connect(ctl.recheck_pose)
-        row = [self.btn_rc_robot, self.btn_rc_myo, self.btn_rec, self.btn_en, self.btn_settings, self.btn_full, self.btn_models, self.btn_cal, self.btn_home, self.btn_clear]
+        row = [self.btn_rc_robot, self.btn_rc_myo, self.btn_rec, self.btn_en, self.btn_settings, self.btn_full, self.btn_models, self.btn_dec, self.btn_cal, self.btn_home, self.btn_clear]
         if ctl.use_robot:
             row = [self.btn_stop, self.btn_en, self.btn_hr, self.btn_pose, self.btn_alarm] + row
         for b in row:
@@ -395,6 +402,21 @@ class MainWindow(QWidget):
         if c.calib.active:
             self._dlg_cal = CalibDialog(c, self)
             self._dlg_cal.show()
+
+    def _refresh_decoder_button(self):
+        hmm = getattr(self.rc, "DECODER", "hmm") == "hmm"
+        self.btn_dec.setText("DECODER: HMM" if hmm else "DECODER: LEGACY")
+
+    def _toggle_decoder(self):
+        import robot_settings as RS
+        self.rc.DECODER = "legacy" if getattr(self.rc, "DECODER", "hmm") == "hmm" else "hmm"
+        self.ctl.decoder = type(self.ctl.decoder)(self.rc)      # fresh state, no stale posterior
+        self.ctl.gate.to_rest(time.perf_counter())
+        self._refresh_decoder_button()
+        try:
+            RS.save(self.rc)
+        except OSError:
+            pass
 
     def _toggle_actions(self, on):
         if self.ctl.set_enabled(on) is False:

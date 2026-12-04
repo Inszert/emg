@@ -1,0 +1,162 @@
+{
+ "id": "ROB_CONTROL_V1-ml-rf-500",
+ "family": "ml",
+ "name": "ROB_CONTROL_V1 RF-500",
+ "kind": "random_forest",
+ "description": "ROB_CONTROL_V1: random forest (n_estimators=500)  Fitted on ALL windows of Dano, Betka, Bruno, Miso (not leave-one-person-out, so no subject-independent score); 8 gestures incl. POINT and FINGERS_IN_HLAFWAY, which only Dano recorded.",
+ "file": "model.joblib",
+ "params": null,
+ "size_bytes": 26725273,
+ "scores": {
+  "window_acc": null,
+  "window_acc_std": null,
+  "macro_f1": null,
+  "vote_acc": null,
+  "per_person": {},
+  "seeds": 1,
+  "seed_std": null,
+  "protocol": "NOT cross-validated across people: fitted once on all windows of Dano, Betka, Bruno, Miso. POINT and FINGERS_IN_HLAFWAY exist for Dano only.",
+  "n_people": 4,
+  "cross_validated": false,
+  "recording_grouped_cv": {
+   "window_acc": 0.9884539744972404,
+   "per_class_recall": {
+    "FINGERS_IN_HLAFWAY": 0.9994424310008364,
+    "FIST": 0.9349112426035503,
+    "OPEN": 0.9789156626506024,
+    "POINT": 0.9936250362213851,
+    "REST": 0.9972677595628415,
+    "THUMB_UP": 0.9880952380952381,
+    "WAVE_LEFT": 0.9897201599086236,
+    "WAVE_RIGHT": 0.9953977646285339
+   },
+   "confusion_matrix": [
+    [
+     3585,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     0
+    ],
+    [
+     1,
+     1106,
+     7,
+     35,
+     7,
+     27,
+     0,
+     0
+    ],
+    [
+     1,
+     32,
+     1625,
+     0,
+     1,
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     10,
+     0,
+     3429,
+     4,
+     6,
+     2,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0,
+     1095,
+     2,
+     0,
+     0
+    ],
+    [
+     4,
+     5,
+     8,
+     1,
+     0,
+     1494,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     15,
+     2,
+     1,
+     1733,
+     0
+    ],
+    [
+     0,
+     2,
+     4,
+     1,
+     0,
+     0,
+     0,
+     1514
+    ]
+   ],
+   "note": "recording-grouped 5-fold, same people in train and test: OPTIMISTIC, not a generalisation estimate (CLAUDE.md 8f)"
+  }
+ },
+ "latency_ms": 25.243000010959804,
+ "latency_note": "predict_proba of one row, 1 thread, machine not idle",
+ "setup": {
+  "window_s": 1.0,
+  "overlap": 0.75,
+  "representation": "bandpass",
+  "freq_features": false,
+  "feature_set": "level"
+ },
+ "trained_with": {
+  "augment": [],
+  "adapt": false,
+  "calibration": "affine"
+ },
+ "compat": {
+  "labels": [
+   "FINGERS_IN_HLAFWAY",
+   "FIST",
+   "OPEN",
+   "POINT",
+   "REST",
+   "THUMB_UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ],
+  "fs": 60.0,
+  "window_s": 1.0,
+  "window_samples": 60,
+  "representation": "bandpass",
+  "feature_set": "level",
+  "freq_features": false,
+  "calibration_mode": "affine",
+  "adaptation_mode": "off"
+ },
+ "n_windows": 15763,
+ "created_iso": "2026-12-04T00:22:07.973",
+ "rob_control": "V1",
+ "trained_on_persons": [
+  "Dano",
+  "Betka",
+  "Bruno",
+  "Miso"
+ ],
+ "data_digest": "bf2f858907bc82c2"
+}

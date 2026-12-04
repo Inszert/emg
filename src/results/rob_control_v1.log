@@ -97,3 +97,53 @@
 00:58:16 NN windows 28305, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
 01:03:41 [ROB_CONTROL_V2-nn-gru] saved (5m25s)
 01:03:41 done
+11:05:47 ROB_CONTROL_V3: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+11:05:47 44 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:02, 11-25T21:26, 12-03T23:09, 12-04T00:06, 12-04T01:09, 12-04T01:29
+11:05:47 held out (never trained on): -
+11:05:49 stream windows: 13378 {'DOWN': 1330, 'FIST': 1020, 'OPEN': 1261, 'REST': 5074, 'THUMB_UP': 967, 'UP': 1216, 'WAVE_LEFT': 1328, 'WAVE_RIGHT': 1182}
+11:08:17 ML windows 100270, labels {'DOWN': 17290, 'FIST': 4416, 'OPEN': 5785, 'REST': 39526, 'THUMB_UP': 5287, 'UP': 15808, 'WAVE_LEFT': 6452, 'WAVE_RIGHT': 5706}, recordings 246, calibration affine
+11:08:17 who recorded what: {'DOWN': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'UP': ['Dano'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+11:08:17 [ROB_CONTROL_V3-ml-rf-500-leaf3] fitting ...
+11:10:21 [ROB_CONTROL_V3-ml-rf-500-leaf3] saved (2m03s)
+11:10:21 [ROB_CONTROL_V3-ml-rf-500] fitting ...
+11:12:31 [ROB_CONTROL_V3-ml-rf-500] saved (2m10s)
+11:12:31 [ROB_CONTROL_V3-ml-et-500-leaf3] fitting ...
+11:13:13 [ROB_CONTROL_V3-ml-et-500-leaf3] saved (0m41s)
+11:13:13 done
+11:14:04 ROB_CONTROL_V3: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+11:14:04 44 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:02, 11-25T21:26, 12-03T23:09, 12-04T00:06, 12-04T01:09, 12-04T01:29
+11:14:04 held out (never trained on): -
+11:14:04 [ROB_CONTROL_V3-nn-gru] fitting on the GPU, 150 epochs ...
+11:14:05 stream windows: 13358 {'DOWN': 1326, 'FIST': 1018, 'OPEN': 1258, 'REST': 5061, 'THUMB_UP': 969, 'UP': 1222, 'WAVE_LEFT': 1324, 'WAVE_RIGHT': 1180}
+11:14:07 NN windows 100214, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+11:40:39 [ROB_CONTROL_V3-nn-gru] saved (26m35s)
+11:40:39 done
+12:19:55 ROB_CONTROL_V4: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+12:19:55 45 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:05, 11-25T21:29, 12-03T23:13, 12-04T00:30, 12-04T01:13, 12-04T12:02
+12:19:55 held out (never trained on): -
+12:19:56 stream windows: 17325 {'DOWN': 1327, 'FIST': 1419, 'OPEN': 1760, 'REST': 7284, 'THUMB_UP': 1332, 'UP': 1218, 'WAVE_LEFT': 1325, 'WAVE_RIGHT': 1660}
+12:23:33 ML windows 151593, labels {'DOWN': 17251, 'FIST': 9603, 'OPEN': 12284, 'REST': 68160, 'THUMB_UP': 10092, 'UP': 15834, 'WAVE_LEFT': 6449, 'WAVE_RIGHT': 11920}, recordings 316, calibration affine
+12:23:33 who recorded what: {'DOWN': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'UP': ['Dano'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+12:23:33 [ROB_CONTROL_V4-ml-rf-500-leaf3] fitting ...
+12:26:38 [ROB_CONTROL_V4-ml-rf-500-leaf3] saved (3m05s)
+12:26:38 [ROB_CONTROL_V4-ml-rf-500] fitting ...
+12:29:50 [ROB_CONTROL_V4-ml-rf-500] saved (3m11s)
+12:29:50 [ROB_CONTROL_V4-ml-et-500-leaf3] fitting ...
+12:30:52 [ROB_CONTROL_V4-ml-et-500-leaf3] saved (1m02s)
+12:30:52 done
+12:30:58 ROB_CONTROL_V4: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+12:30:58 45 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:05, 11-25T21:29, 12-03T23:13, 12-04T00:30, 12-04T01:13, 12-04T12:02
+12:30:58 held out (never trained on): -
+12:30:58 [ROB_CONTROL_V4-nn-gru] fitting on the GPU, 150 epochs ...
+12:30:59 stream windows: 17306 {'DOWN': 1325, 'FIST': 1419, 'OPEN': 1755, 'REST': 7260, 'THUMB_UP': 1339, 'UP': 1221, 'WAVE_LEFT': 1328, 'WAVE_RIGHT': 1659}
+12:31:01 NN windows 151514, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+13:01:43 [ROB_CONTROL_V4-nn-gru] saved (30m45s)
+13:01:43 done
+16:49:34 ROB_CONTROL_V4W: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+16:49:34 46 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:07, 12-02T12:53, 12-03T23:51, 12-04T00:39, 12-04T01:17, 12-04T16:30
+16:49:34 held out (never trained on): -
+16:49:34 [ROB_CONTROL_V4W-nn-gru] fitting on the GPU, 150 epochs ...
+16:49:36 stream windows: 17323 {'DOWN': 1329, 'FIST': 1411, 'OPEN': 1757, 'REST': 7278, 'THUMB_UP': 1337, 'UP': 1219, 'WAVE_LEFT': 1329, 'WAVE_RIGHT': 1663}
+16:49:39 NN windows 151603, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+17:20:55 [ROB_CONTROL_V4W-nn-gru] saved (31m20s)
+17:20:55 done

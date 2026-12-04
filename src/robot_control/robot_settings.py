@@ -176,6 +176,8 @@ def save(rc):
     out = {"fields": {json.dumps([n, list(s) if isinstance(s, tuple) else s]): v
                       for (n, s), v in vals.items()},
            "steps": {f"{g}|{k}": v for (g, k), v in steps.items()}}
+    if getattr(rc, "DECODER", "hmm") != "hmm":            # default "hmm" is not stored
+        out["decoder"] = rc.DECODER
     with open(PATH, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)
 
@@ -193,6 +195,8 @@ def load(rc):
             name, sub = json.loads(k)
             vals[(name, tuple(sub) if isinstance(sub, list) else sub)] = v
         steps = {tuple(k.split("|", 1)): v for k, v in data.get("steps", {}).items()}
+        if data.get("decoder") in ("hmm", "legacy"):
+            rc.DECODER = data["decoder"]
     except (OSError, ValueError, TypeError) as exc:
         return [f"robot_settings.json ignored: {exc}"]
     full = {(f[1], f[2]): get_value(rc, f[1], f[2]) for f in FIELDS}

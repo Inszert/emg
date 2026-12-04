@@ -7,9 +7,11 @@ import os
 import threading
 import time
 
+import numpy as np
+
 from arm import ArmModel
 from calibrator import Calibrator
-from engine import (Gate, ManualSource, MyoSource, ReplaySource, init_emg_app,
+from engine import (Gate, StickyDecoder, ManualSource, MyoSource, ReplaySource, init_emg_app,
                     make_classifier)
 from robot_link import RobotLink
 
@@ -46,6 +48,7 @@ class Controller:
                        else ManualSource(rc, self.cfg) if rc.SOURCE == "manual"
                        else MyoSource(rc, self.cfg))
         self.gate = Gate(rc)
+        self.decoder = StickyDecoder(rc)
         self.arm = ArmModel(rc)
         self.link = RobotLink(rc)
         self.calib = Calibrator(rc, self.cfg, self.source, self.classifier)
@@ -327,6 +330,8 @@ class Controller:
         for res in cl.poll():
             if not res.answered or not self.recognition:
                 continue                    # recognition OFF: answers are dropped
+            if getattr(rc, "DECODER", "legacy") == "hmm" and res.raw_probabilities:
+                res = self._decode(res)
             self.last, self.last_answer_t = res, now
             self.n_answers += 1
             self._rate_n += 1
@@ -352,6 +357,14 @@ class Controller:
         self._push_pose()
 
     # -- internals ---------------------------------------------------------
+    def _decode(self, res):
+        """HMM filter over the raw per-window probabilities -> the answer the gate sees."""
+        post = self.decoder.step(res.raw_probabilities, res.labels)
+        i = int(np.argmax(post))
+        import dataclasses
+        return dataclasses.replace(res, label=res.labels[i], confidence=float(post[i]),
+                                   probabilities=[float(x) for x in post])
+
     def _plog(self, res, now, fired=None):
         """One JSON line per classifier answer -> robot_control/logs/predictions_*.jsonl
         (what the model said, what the gate made of it). Off: LOG_PREDICTIONS = False."""

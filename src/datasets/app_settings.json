@@ -1,12 +1,12 @@
 {
  "MODEL_SELECTION_ENABLED": true,
  "SELECTED_ML": [
-  "ROB_CONTROL_V2-ml-rf-500-leaf3",
-  "ROB_CONTROL_V2-ml-rf-500",
-  "ROB_CONTROL_V2-ml-et-500-leaf3"
+  "ROB_CONTROL_V4-ml-rf-500-leaf3",
+  "ROB_CONTROL_V4-ml-rf-500",
+  "ROB_CONTROL_V4-ml-et-500-leaf3"
  ],
  "SELECTED_NN": [
-  "ROB_CONTROL_V2-nn-gru"
+  "ROB_CONTROL_V4-nn-gru"
  ],
  "TRAIN_AUGMENT_NN": [],
  "TRAIN_AUGMENT_ML": [],

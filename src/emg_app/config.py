@@ -988,6 +988,12 @@ CALIBRATION_DERIVE_EFFORT_PERCENTILE = 95.0
 # muscles that gesture uses, so a single-clench reference sets the quiet
 # channels' scale from nearly nothing -- see calibration_from_gesture_captures.
 CALIBRATION_GESTURE_SECONDS = 2.5
+#  Calibration V2 (emg_app/calibration_v2.py): every gesture REPS times, interleaved, then an
+#  optimisation against the classifier in use that takes about SECONDS.
+CALIBRATION_V2_REPS = 3
+CALIBRATION_V2_HOLD_SECONDS = 3.0
+CALIBRATION_V2_SECONDS = 20.0
+CALIBRATION_VERSION_DEFAULT = 1         # 1 = the quick sweep, 2 = supervised (N holds per gesture)
 
 # Which gestures the sweep cues. None = every entry in GESTURES except REST,
 # which is always captured first and separately because it sets the floor.

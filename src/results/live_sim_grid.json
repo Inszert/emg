@@ -1,0 +1,278 @@
+{
+ "W1.0 plain (as deployed)": {
+  "window_s": 1.0,
+  "transitions": false,
+  "theta": 0.5,
+  "decoders": {
+   "MA5": {
+    "events": 54,
+    "hit%": 83.333,
+    "latency_med": 1.581,
+    "latency_p90": 1.981,
+    "first_fire_med": 1.581,
+    "release_med": 0.781,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.256,
+    "wrong_runs/event": 0.759
+   },
+   "MA3": {
+    "events": 54,
+    "hit%": 83.333,
+    "latency_med": 1.376,
+    "latency_p90": 1.831,
+    "first_fire_med": 1.376,
+    "release_med": 0.679,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.414,
+    "wrong_runs/event": 1.407
+   },
+   "raw": {
+    "events": 54,
+    "hit%": 83.333,
+    "latency_med": 1.168,
+    "latency_p90": 1.681,
+    "first_fire_med": 1.168,
+    "release_med": 0.537,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.622,
+    "wrong_runs/event": 2.241
+   }
+  }
+ },
+ "W1.0 +transitions th0.5": {
+  "window_s": 1.0,
+  "transitions": true,
+  "theta": 0.5,
+  "decoders": {
+   "MA5": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.501,
+    "latency_p90": 1.847,
+    "first_fire_med": 1.501,
+    "release_med": 0.853,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.006,
+    "wrong_shown_s/event": 0.067,
+    "wrong_runs/event": 0.167
+   },
+   "MA3": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.285,
+    "latency_p90": 1.669,
+    "first_fire_med": 1.285,
+    "release_med": 0.743,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.089,
+    "wrong_runs/event": 0.204
+   },
+   "raw": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.068,
+    "latency_p90": 1.541,
+    "first_fire_med": 1.068,
+    "release_med": 0.703,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.108,
+    "wrong_runs/event": 0.296
+   }
+  }
+ },
+ "W0.7 +transitions th0.5": {
+  "window_s": 0.7,
+  "transitions": true,
+  "theta": 0.5,
+  "decoders": {
+   "MA5": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.376,
+    "latency_p90": 1.83,
+    "first_fire_med": 1.376,
+    "release_med": 0.607,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.081,
+    "wrong_runs/event": 0.167
+   },
+   "MA3": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.162,
+    "latency_p90": 1.604,
+    "first_fire_med": 1.162,
+    "release_med": 0.607,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.103,
+    "wrong_runs/event": 0.222
+   },
+   "raw": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 0.947,
+    "latency_p90": 1.299,
+    "first_fire_med": 0.947,
+    "release_med": 0.457,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.147,
+    "wrong_runs/event": 0.444
+   }
+  }
+ },
+ "W0.5 +transitions th0.5": {
+  "window_s": 0.5,
+  "transitions": true,
+  "theta": 0.5,
+  "decoders": {
+   "MA5": {
+    "events": 54,
+    "hit%": 83.333,
+    "latency_med": 1.318,
+    "latency_p90": 1.762,
+    "first_fire_med": 1.318,
+    "release_med": 0.542,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.067,
+    "wrong_runs/event": 0.185
+   },
+   "MA3": {
+    "events": 54,
+    "hit%": 87.037,
+    "latency_med": 1.099,
+    "latency_p90": 1.496,
+    "first_fire_med": 1.099,
+    "release_med": 0.465,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.103,
+    "wrong_runs/event": 0.296
+   },
+   "raw": {
+    "events": 54,
+    "hit%": 87.037,
+    "latency_med": 0.887,
+    "latency_p90": 1.32,
+    "first_fire_med": 0.887,
+    "release_med": 0.341,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.2,
+    "wrong_runs/event": 0.852
+   }
+  }
+ },
+ "W0.7 +transitions th0.35": {
+  "window_s": 0.7,
+  "transitions": true,
+  "theta": 0.35,
+  "decoders": {
+   "MA5": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.333,
+    "latency_p90": 1.811,
+    "first_fire_med": 1.333,
+    "release_med": 0.856,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.075,
+    "wrong_runs/event": 0.148
+   },
+   "MA3": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.118,
+    "latency_p90": 1.53,
+    "first_fire_med": 1.118,
+    "release_med": 0.721,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.1,
+    "wrong_runs/event": 0.259
+   },
+   "raw": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 0.915,
+    "latency_p90": 1.299,
+    "first_fire_med": 0.915,
+    "release_med": 0.707,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.186,
+    "wrong_runs/event": 0.759
+   }
+  }
+ },
+ "W0.7 +transitions th0.6": {
+  "window_s": 0.7,
+  "transitions": true,
+  "theta": 0.6,
+  "decoders": {
+   "MA5": {
+    "events": 54,
+    "hit%": 83.333,
+    "latency_med": 1.448,
+    "latency_p90": 1.847,
+    "first_fire_med": 1.448,
+    "release_med": 0.532,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.05,
+    "wrong_runs/event": 0.148
+   },
+   "MA3": {
+    "events": 54,
+    "hit%": 83.333,
+    "latency_med": 1.218,
+    "latency_p90": 1.678,
+    "first_fire_med": 1.218,
+    "release_med": 0.412,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.086,
+    "wrong_runs/event": 0.222
+   },
+   "raw": {
+    "events": 54,
+    "hit%": 85.185,
+    "latency_med": 1.001,
+    "latency_p90": 1.391,
+    "first_fire_med": 1.001,
+    "release_med": 0.421,
+    "wrong_fire/event": 0.0,
+    "stray_fire/event": 0.0,
+    "phantom_s/event": 0.0,
+    "wrong_shown_s/event": 0.108,
+    "wrong_runs/event": 0.315
+   }
+  }
+ }
+}

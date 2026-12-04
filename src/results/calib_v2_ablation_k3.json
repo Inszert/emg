@@ -1,0 +1,57 @@
+{
+ "Barbora": {
+  "A-start lam.05 (bench)": 0.7402781712895466,
+  "v1-start lam.05": 0.8131122512556028,
+  "v1pool-start lam.05": 0.8335445793710695,
+  "best-start lam.05": 0.8184541315974831,
+  "best-start lam.20": 0.7523103191753907,
+  "best-start lam.01": 0.840524533605529,
+  "best-start lam.05 wide": 0.8247335664483466,
+  "best-start lam.05 narrow": 0.7430723767254022,
+  "v1": 0.5749371787991896
+ },
+ "Betka": {
+  "A-start lam.05 (bench)": 0.835213527613962,
+  "v1-start lam.05": 0.8427222619358048,
+  "v1pool-start lam.05": 0.8333500986886887,
+  "best-start lam.05": 0.8286580510940987,
+  "best-start lam.20": 0.8032908993289225,
+  "best-start lam.01": 0.8425161261228243,
+  "best-start lam.05 wide": 0.8389534387188244,
+  "best-start lam.05 narrow": 0.8278376887419213,
+  "v1": 0.7829284388908698
+ },
+ "Bruno": {
+  "A-start lam.05 (bench)": 0.8779111619614,
+  "v1-start lam.05": 0.8517947501984677,
+  "v1pool-start lam.05": 0.8503584043456205,
+  "best-start lam.05": 0.8730267316644392,
+  "best-start lam.20": 0.8673229923679887,
+  "best-start lam.01": 0.8976499487940907,
+  "best-start lam.05 wide": 0.8779111619614,
+  "best-start lam.05 narrow": 0.8638878108381124,
+  "v1": 0.8108526562857837
+ },
+ "Dano": {
+  "A-start lam.05 (bench)": 0.9590759949726304,
+  "v1-start lam.05": 0.9518696467872997,
+  "v1pool-start lam.05": 0.9565999684240559,
+  "best-start lam.05": 0.954383530285873,
+  "best-start lam.20": 0.9383256620161163,
+  "best-start lam.01": 0.9614152556628084,
+  "best-start lam.05 wide": 0.954383530285873,
+  "best-start lam.05 narrow": 0.9637729043440532,
+  "v1": 0.8158852792794477
+ },
+ "Miso": {
+  "A-start lam.05 (bench)": 0.9401025923617423,
+  "v1-start lam.05": 0.8808850409138979,
+  "v1pool-start lam.05": 0.9279524069013964,
+  "best-start lam.05": 0.9279524069013964,
+  "best-start lam.20": 0.9192485942079429,
+  "best-start lam.01": 0.93141505346248,
+  "best-start lam.05 wide": 0.9252972753580603,
+  "best-start lam.05 narrow": 0.9227384833412109,
+  "v1": 0.812270732115914
+ }
+}

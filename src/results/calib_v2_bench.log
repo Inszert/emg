@@ -1,0 +1,22 @@
+[warn] could not load C:\Users\danie\OneDrive\Počítač\EMG\src\datasets\Dano\adaptation_signal.npz: 'emg is not a file in the archive'
+[Barbora] model trained without them (26s); recordings per gesture {'REST': 13, 'FIST': 4, 'OPEN': 6, 'THUMB_UP': 5, 'WAVE_LEFT': 8, 'WAVE_RIGHT': 7}
+  k=1: v1 49.8%±4.5 cv0.10  v1_pool 50.7%±4.2 cv0.13  v2a 48.1%±3.7 cv0.09  v2 70.0%±13.8 cv0.19  oracle 47.2%±3.1 cv0.00
+  k=3: v1 57.5%±5.4 cv0.05  v1_pool 53.2%±2.3 cv0.04  v2a 44.9%±12.8 cv0.17  v2 55.9%±21.9 cv0.21  oracle 52.7%±2.5 cv0.00
+  k=5: 
+[Betka] model trained without them (12s); recordings per gesture {'REST': 7, 'FIST': 6, 'OPEN': 7, 'THUMB_UP': 7, 'WAVE_LEFT': 7, 'WAVE_RIGHT': 7}
+  k=1: v1 79.7%±1.9 cv0.10  v1_pool 80.8%±1.2 cv0.07  v2a 76.9%±1.0 cv0.09  v2 80.7%±4.3 cv0.15  oracle 82.5%±1.2 cv0.00
+  k=3: v1 78.3%±2.2 cv0.05  v1_pool 78.8%±1.5 cv0.04  v2a 75.0%±1.2 cv0.06  v2 84.4%±2.1 cv0.09  oracle 79.2%±1.6 cv0.00
+  k=5: v1 76.1%±2.4 cv0.05  v1_pool 76.7%±3.1 cv0.02  v2a 73.2%±1.3 cv0.05  v2 80.4%±3.1 cv0.06  oracle 77.9%±3.3 cv0.00
+[Bruno] model trained without them (4s); recordings per gesture {'REST': 8, 'FIST': 7, 'OPEN': 7, 'THUMB_UP': 6, 'WAVE_LEFT': 8, 'WAVE_RIGHT': 7}
+  k=1: v1 78.4%±5.2 cv0.09  v1_pool 78.0%±6.3 cv0.09  v2a 77.6%±3.5 cv0.09  v2 81.9%±5.4 cv0.23  oracle 81.6%±0.9 cv0.00
+  k=3: v1 81.1%±2.0 cv0.05  v1_pool 83.3%±1.5 cv0.04  v2a 82.3%±2.2 cv0.04  v2 87.3%±2.4 cv0.09  oracle 83.0%±1.1 cv0.00
+  k=5: v1 86.2%±5.4 cv0.04  v1_pool 87.4%±5.8 cv0.03  v2a 85.2%±5.1 cv0.02  v2 92.7%±5.7 cv0.02  oracle 87.3%±4.5 cv0.00
+[Dano] model trained without them (5s); recordings per gesture {'REST': 6, 'FIST': 7, 'OPEN': 7, 'THUMB_UP': 8, 'WAVE_LEFT': 8, 'WAVE_RIGHT': 8}
+  k=1: v1 83.0%±4.3 cv0.14  v1_pool 86.7%±3.7 cv0.12  v2a 90.5%±5.1 cv0.16  v2 94.0%±4.3 cv0.18  oracle 87.2%±1.5 cv0.00
+  k=3: v1 81.6%±1.6 cv0.09  v1_pool 86.3%±1.0 cv0.06  v2a 87.1%±2.9 cv0.08  v2 95.4%±2.8 cv0.08  oracle 86.6%±1.6 cv0.00
+  k=5: v1 84.4%±3.4 cv0.07  v1_pool 86.2%±2.6 cv0.04  v2a 88.9%±4.0 cv0.04  v2 97.3%±2.9 cv0.05  oracle 86.7%±3.0 cv0.00
+[Miso] model trained without them (6s); recordings per gesture {'REST': 10, 'FIST': 5, 'OPEN': 8, 'THUMB_UP': 6, 'WAVE_LEFT': 5, 'WAVE_RIGHT': 6}
+  k=1: v1 82.5%±4.8 cv0.11  v1_pool 91.9%±2.3 cv0.08  v2a 81.2%±3.9 cv0.13  v2 92.4%±1.8 cv0.13  oracle 88.4%±1.1 cv0.00
+  k=3: v1 81.2%±1.9 cv0.07  v1_pool 91.5%±1.5 cv0.04  v2a 82.7%±6.0 cv0.08  v2 93.9%±2.3 cv0.09  oracle 88.0%±1.8 cv0.00
+  k=5: 
+done

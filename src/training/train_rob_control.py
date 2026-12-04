@@ -232,6 +232,75 @@ def add_variants_nn(D, person, cals, root):
     return D
 
 
+# ------------------------------------------------------------------------------
+# V3: windows over stitched streams (transitions included)
+# ------------------------------------------------------------------------------
+class TransitionData(Z.Data):
+    """Z.Data whose windows come from rob_streams (rest<->gesture transitions included)."""
+
+    def __init__(self, root, epochs, exclude, args):
+        super().__init__(root, epochs, exclude)
+        self.args = args
+        self._raw = None
+
+    def _stream(self):
+        if self._raw is None:
+            import rob_streams as RS
+            import train_model as TM
+            recs, dropped = TM.load_recordings(
+                self.root, persons=None, exclude_codes=NN.EXCLUDE_SETS["no_errors"],
+                exclude_persons=self.exclude)
+            people = sorted({r.person_id for r in recs})
+            mode = T.CALIBRATION_MODE or "off"
+            cal, filled, used = T.training_calibrations(self.root, mode, recs, people)
+            window_s = float(self.args.window or ZR.ML_SETUP["window_s"])
+            raw = RS.build(recs, people, cal, window_s, repeats=self.args.stream_repeats)
+            labels = sorted(set(raw["y_names"].tolist()))
+            raw.update(labels=labels, recs=recs, dropped=dropped, mode=mode, cal=cal,
+                       filled=filled, used=used, window_s=window_s,
+                       y=np.asarray([labels.index(v) for v in raw["y_names"]], dtype=np.int64))
+            log(f"stream windows: {len(raw['y'])} "
+                + str({l: int((raw['y'] == i).sum()) for i, l in enumerate(labels)}))
+            self._raw = raw
+        return self._raw
+
+    def ml(self):
+        if self._ml is None:
+            r = self._stream()
+            D = {"W": r["W"], "y": r["y"], "persons": r["persons"], "uid": r["uid"],
+                 "cals": list(r["cals"]), "labels": r["labels"], "recs": r["recs"],
+                 "dropped": r["dropped"],
+                 "calibration": {"mode": r["mode"] if r["cal"] else "off",
+                                 "subjects": sorted(r["cal"]), "filled": r["filled"],
+                                 "records": r["used"]},
+                 "window_samples": int(round(r["window_s"] * 60.0)), "step": 9}
+            D["F"] = ml_cv.featurize(D["W"], D["cals"])
+            self._ml = D
+        return self._ml
+
+    def nn(self):
+        if self._nn is None:
+            r = self._stream()
+            X = np.asarray([T.nn_input_block(w, c) for w, c in zip(r["W"], r["cals"])],
+                           dtype=np.float32)
+            self._nn = {"X": X, "y": r["y"], "uid": r["uid"], "persons": r["persons"],
+                        "labels": r["labels"], "meta": {},
+                        "calibration": r["mode"] if r["cal"] else "off",
+                        "n_recordings": len(r["recs"])}
+        return self._nn
+
+    def add_nn_variants(self, person, cals):
+        r, D = self._stream(), self.nn()
+        idx = np.flatnonzero(r["persons"] == person)
+        Wd = r["W"][idx]
+        X, y, uid, per = [D["X"]], [D["y"]], [D["uid"]], [D["persons"]]
+        for cal in cals:
+            X.append(np.asarray([T.nn_input_block(w, cal) for w in Wd], dtype=np.float32))
+            y.append(r["y"][idx]); uid.append(r["uid"][idx]); per.append(r["persons"][idx])
+        D["X"] = np.concatenate(X); D["y"] = np.concatenate(y)
+        D["uid"] = np.concatenate(uid); D["persons"] = np.concatenate(per)
+
+
 def holdout_report(eid, family, held, person, root, ml_data=None):
     """Accuracy of the SAVED model on the wearer's windows under sweeps it never saw."""
     import joblib
@@ -297,12 +366,27 @@ def main(argv=None):
                     help="per-person input standardisation for the net (absorbs a "
                          "different live calibration scale)")
     ap.add_argument("--root", default=NN.DATASET_ROOT)
+    ap.add_argument("--no-cv", action="store_true",
+                    help="skip the (optimistic) recording-grouped CV -- much faster on big data")
+    ap.add_argument("--prefix", default=None, help="model id prefix (default: PREFIX)")
+    ap.add_argument("--transitions", action="store_true",
+                    help="train on stitched streams that include the rest<->gesture "
+                         "transition windows (rob_streams.py) -- V3")
+    ap.add_argument("--window", type=float, default=None,
+                    help="ML window in seconds (default: the zoo's 1.0; V3 uses 0.7)")
+    ap.add_argument("--stream-repeats", type=int, default=3,
+                    help="random stitchings of each person's recordings (--transitions)")
     args = ap.parse_args(argv)
     if args.calib_source:
         T.TRAINING_CALIBRATION_SOURCE = args.calib_source
     do_ml, do_nn = not args.nn_only, not args.ml_only
-    global SUFFIX
+    global SUFFIX, PREFIX
     SUFFIX = args.suffix
+    if args.prefix:
+        PREFIX = args.prefix
+    if args.window:
+        ZR.ML_SETUP = dict(ZR.ML_SETUP, window_s=float(args.window))
+        ml_cv.ML_SETUP = ZR.ML_SETUP
     exclude = tuple(people_to_exclude(args.root))
     ids = ([rob_id(i) for i in ML_IDS] if do_ml else []) \
         + ([rob_id(ZR.nn_id(NN_KIND))] if do_nn else [])
@@ -314,7 +398,8 @@ def main(argv=None):
     zroot = zoo.zoo_root()
     mode = T.CALIBRATION_MODE or "off"
     t_prep = time.time()
-    data = Z.Data(args.root, args.epochs, exclude)
+    data = (TransitionData(args.root, args.epochs, exclude, args)
+            if args.transitions else Z.Data(args.root, args.epochs, exclude))
     adapt_ml = True      # the measured ML default (TRAIN_ADAPT_ML)
     train_sw, held_sw = [], []
     if args.multi_calib:
@@ -353,12 +438,14 @@ def main(argv=None):
             log(f"[{eid}] fitting ...")
             D = data.ml()
             Fit, extras, _ = ml_cv.prepare_features(D, (), adapt_ml, 0)
-            cv = grouped_cv(Fit, D["y"], D["uid"], spec, D["labels"])
-            log(f"[{eid}] recording-grouped CV (optimistic): "
-                f"{cv['window_acc'] * 100:.1f} %; recall "
-                + ", ".join(f"{k} {v * 100:.0f}%" for k, v in
-                            cv["per_class_recall"].items() if v is not None))
-            sc = {"confusion_matrix": cv["confusion_matrix"]}
+            cv = (None if args.no_cv
+                  else grouped_cv(Fit, D["y"], D["uid"], spec, D["labels"]))
+            if cv:
+                log(f"[{eid}] recording-grouped CV (optimistic): "
+                    f"{cv['window_acc'] * 100:.1f} %; recall "
+                    + ", ".join(f"{k} {v * 100:.0f}%" for k, v in
+                                cv["per_class_recall"].items() if v is not None))
+            sc = {"confusion_matrix": cv["confusion_matrix"] if cv else None}
             scores = scores_block(cv)
             folder = os.path.join(zroot, eid)
             os.makedirs(folder, exist_ok=True)
@@ -387,7 +474,10 @@ def main(argv=None):
         log(f"[{eid}] fitting on the GPU, {args.epochs} epochs ...")
         D = data.nn()
         if train_sw and not getattr(data, "_nn_done", False):
-            add_variants_nn(D, "Dano", [c for _, c in train_sw], args.root)
+            if args.transitions:
+                data.add_nn_variants("Dano", [c for _, c in train_sw])
+            else:
+                add_variants_nn(D, "Dano", [c for _, c in train_sw], args.root)
             data._nn_done = True
         log(f"NN windows {len(D['y'])}, labels {D['labels']}")
         folder = os.path.join(zroot, eid)
@@ -405,13 +495,13 @@ def main(argv=None):
 def finish(meta, eid, short, family, folder):
     meta["id"] = eid
     meta["name"] = f"{PREFIX} {short}"
-    meta["rob_control"] = "V2"
+    meta["rob_control"] = PREFIX.rsplit("_", 1)[-1]
     meta["trained_on_persons"] = list(PEOPLE)
     meta["description"] = (
         f"{PREFIX}: {meta.get('description', '')}  Fitted on ALL windows of "
         f"{', '.join(PEOPLE)} (not leave-one-person-out, so no "
-        "subject-independent score); 8 gestures incl. POINT and "
-        "FINGERS_IN_HLAFWAY, which only Dano recorded.")
+        "subject-independent score); 8 gestures incl. UP and DOWN, "
+        "which only Dano recorded.")
     meta["data_digest"] = Z.current_digest(NN.DATASET_ROOT)
     zoo.write_meta(folder, meta)
 

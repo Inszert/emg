@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRU: čisté, V1, V2, V3, V4, V4W – teoretický prehľad zmien (s animáciami)</title>
+<style>
+:root{--bg:#0f141b;--p:#171e28;--p2:#222b38;--line:#2b3546;--t:#e6ecf5;--m:#9aa6b8;--ml:#3b82f6;--nn:#f59e0b;--g:#34d399;--r:#f87171;--pu:#a855f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 system-ui,Segoe UI,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:18px 20px 60px}
+h1{font-size:28px;margin:12px 0 4px}h2{font-size:22px;margin:44px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}h3{font-size:17px;margin:22px 0 6px}h4{margin:10px 0 4px;color:var(--m);font-size:14px}
+.ban{background:linear-gradient(90deg,#b91c1c,#ea580c);color:#fff;font-weight:900;font-size:21px;line-height:1.35;text-transform:uppercase;text-align:center;padding:14px 18px;border-radius:10px;margin:10px 0}
+.card{background:var(--p);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:14px 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.note{color:var(--m);font-size:13px}code{background:#242c3a;padding:1px 5px;border-radius:4px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:#c9d3e3;background:var(--p2)}
+.why{border-left:4px solid var(--ml);background:#121b2b;padding:8px 14px;border-radius:6px;margin:8px 0}
+.how{border-left:4px solid var(--nn);background:#2a1d12;padding:8px 14px;border-radius:6px;margin:8px 0}
+.help{border-left:4px solid var(--g);background:#12261b;padding:8px 14px;border-radius:6px;margin:8px 0}
+.risk{border-left:4px solid var(--r);background:#2a1416;padding:8px 14px;border-radius:6px;margin:8px 0}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;margin-right:4px;font-weight:700}
+.t1{background:#1e3a5f;color:#bcd7ff}.t2{background:#3b2a12;color:#ffd9a0}.t3{background:#12351f;color:#a7f0c8}.t4{background:#3a1519;color:#ffc2c2}
+.ev-sim{background:#0e4a55;color:#b6f3ff}.ev-bench{background:#4a2370;color:#ecd4ff}.ev-no{background:#333b49;color:#cbd5e1;border:1px dashed #7b8798}.ev-zoo{background:#5a3a07;color:#ffe0a8}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;position:sticky;top:0;background:rgba(15,20,27,.94);padding:6px 0;z-index:5}nav a{background:var(--p2);color:#cfd8e6;text-decoration:none;padding:4px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line)}nav a:hover{background:#2b3547}
+.anim{background:var(--p);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:14px 0}
+.anim .ttl{font-weight:700;font-size:14px;color:#dbe3f0;margin:0 0 2px}.anim .desc{font-size:12.5px;color:#aab5c8;margin:0 0 6px}
+.tb{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tb button,.ctl button,.ctl select,.vb button{background:#2b3547;color:var(--t);border:1px solid #3a465c;border-radius:6px;padding:4px 12px;font-size:13px;cursor:pointer}
+.tb button:hover,.ctl button:hover,.vb button:hover{background:#38455c}
+.ctl button.on,.vb button.on{background:var(--ml);border-color:var(--ml);color:#fff}
+.tb input[type=range]{flex:1;min-width:140px;accent-color:var(--ml)}
+.tb .tt{color:var(--m);font-size:12px;min-width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.ctl,.vb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 6px}
+.ctl input[type=range]{accent-color:var(--nn);width:200px}
+.stage svg{width:100%;height:auto;display:block}
+svg text{fill:#dfe6f2;font-size:12.5px;font-family:system-ui,Segoe UI,sans-serif}
+svg .dim{fill:#97a1b1}svg .sm{font-size:11px}svg .bd{font-weight:700}svg [data-v]{cursor:pointer}
+.kind{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;margin-right:6px;min-width:52px;text-align:center}
+.k-new{background:#14532d;color:#bbf7d0}.k-chg{background:#5a3a07;color:#ffe0a8}.k-fix{background:#1e3a6e;color:#bcd4ff}.k-rm{background:#4b1d1d;color:#fecaca}.k-base{background:#333b49;color:#cbd5e1}
+.dlist{margin:6px 0 0;padding:0;list-style:none}.dlist li{margin:4px 0}
+.tblw{overflow-x:auto}td.chg{background:#4a3410;box-shadow:inset 3px 0 0 var(--nn)}td.sel,th.sel{outline:2px solid var(--ml);outline-offset:-2px}
+.catx{font-size:10.5px;color:#9aa6b8;text-transform:uppercase;letter-spacing:.4px}
+.neg{color:var(--r)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<div class="ban">Tento dokument nie je súčasťou článku. Je to mimo článku – interná teoretická dokumentácia robot control.</div>
+<h1>GRU: čisté, V1, V2, V3, V4 a V4W – s animáciami</h1>
+<p class="note">Teoretický prehľad: čo sa menilo, prečo, ako to funguje a prečo nám to pomáha. <b>Neobsahuje nové merania.</b> Čísla pochádzajú z už existujúcich súborov a zo zadania; pri každom je napísané odkiaľ. Čo je len <b>ilustrácia</b>, je označené „Ilustrácia, nie meranie“. Čo nie je zmerané, je označené „nezmerané“. Animácie majú Play / Pause / Restart a posuvník, spúšťajú sa pri vstupe do zobrazenia; pri <code>prefers-reduced-motion</code> sa zobrazí konečný stav. Skutočné Danove údaje (kalibrácia, obálka voľnej nahrávky) sú vložené z <code>calibration_v2_report.json</code> a z dát V4 reportu.</p>
+<nav><a href="#s1">1 Prehľad</a><a href="#s2">2 Ako GRU funguje</a><a href="#s3">3 V1</a><a href="#s4">4 Kalibrácia + V2</a><a href="#s5">5 V3 prechody</a><a href="#s6">6 HMM</a><a href="#s7">7 Brána</a><a href="#s8">8 Starý vs nový reťazec</a><a href="#s9">9 V4 rezanie a zámeny</a><a href="#s10">10 V4W okno</a><a href="#s11">11 Živá cesta</a><a href="#s12">12 Čo je dokázané</a><a href="#s13">13 Slovníček</a></nav>
+
+<h2 id="s1">1 · O čo ide</h2>
+<p>Všetky verzie používajú rovnakú malú sieť: <b>jednovrstvové GRU s pozornosťou v čase</b>, 4 585 parametrov, približne 24 kB. <b>Architektúra sa medzi verziami nemenila.</b> Menilo sa to, čo sieť dostane do tréningu, ako sa signál škáluje (kalibrácia), aké okno sieť vidí a čo sa deje s jej odpoveďami, kým sa robot pohne.</p>
+
+<div class="anim" id="tl"><div class="ttl">Vizuál 1 – Časová os verzií (klikni na verziu: čo pribudlo oproti predošlej)</div>
+<div class="desc">Čiara sa postupne kreslí od čistého GRU po V4W. Po kliknutí na uzol sa pod osou zobrazí rozdiel oproti predošlej verzii: zelená = pribudlo, oranžová = zmenilo sa, modrá = oprava, červená = ubudlo.</div>
+<div class="stage"></div><div id="tl_d" class="card" style="margin:6px 0 0"></div></div>
+
+<div class="anim" id="tb"><div class="ttl">Vizuál 2 – Interaktívna tabuľka verzií (prepínač verzie)</div>
+<div class="desc">Vyber verziu: jej stĺpec dostane modrý rám a každá bunka, ktorá sa líši od predošlého stĺpca, sa zvýrazní oranžovo. Tlačidlo „Prehrať“ prejde verzie po jednej. Riadky sú zoskupené podľa kategórie: dáta, kalibrácia, okno, dekodér, brána.</div>
+<div class="vb" id="tb_b"></div><div class="tblw" id="tb_t"></div><div class="note" id="tb_n"></div></div>
+<p class="note">Zdroje tabuľky: <code>models/zoo/*/meta.json</code> a <code>model.json</code> (okná, ľudia, gestá, <code>win_samples</code>), <code>results/rob_*.log</code>, <code>results/run_v4.sh</code>, <code>doc/ROBOT_CONTROL_V2_REPORT.md</code>. Brána pre V1 a V2 je starý predvolený profil z komentára v <code>robot_config.py</code>. Pri V1 a V2 nemám zaznamenané, či sa pri tréningu NN použili viaceré sweepy; V2 report uvádza <code>--multi-calib 16</code> pre V2. Okná vo V3 a V4 boli 60 vzoriek (1,0 s), lebo pri NN chýbal <code>--window 0.7</code> (časť 10).</p>
+
+<h2 id="s2">2 · Ako GRU funguje</h2>
+<p>Sieť dostane <b>už kalibrovaný signál</b> (úrovne po škálovaní), nie surový. Vidí <b>vždy len jedno krátke okno</b> (8 kanálov × T vzoriek) a nič si nepamätá medzi oknami – to za ňu robí dekodér (HMM). GRU prechádza vzorky po jednej a udržuje „skrytý stav“; pozornosť potom rozhodne, ktoré kroky okna sú dôležité; softmax z toho urobí pravdepodobnosti 8 gest (súčet 100 %).</p>
+<div class="anim" id="gru"><div class="ttl">Vizuál 3 – Tok signálu: 8 kanálov × T vzoriek → GRU → pozornosť → softmax</div>
+<div class="desc">Biely kurzor prechádza okno vzorku po vzorke; GRU bunka mení skrytý stav; potom sa zobrazia váhy pozornosti a na konci výstupné pravdepodobnosti. Prepínač mení dĺžku okna T.</div>
+<div class="ctl"><span class="note">Vstup:</span><button data-T="42">42 vzoriek (0,7 s)</button><button data-T="60" class="on">60 vzoriek (1,0 s)</button></div>
+<div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> tvar signálu je odvodený z amplitúd Danovho profilu WAVE_RIGHT, ale časový priebeh, skrytý stav, váhy pozornosti aj výstupné pravdepodobnosti sú vymyslené, aby bolo vidno princíp. Počet parametrov 4 585 je z <code>meta.json</code>.</div></div>
+
+<div class="anim" id="t42"><div class="ttl">Vizuál 3b – Vstup 42 vs 60 vzoriek: prečo na dĺžke okna záleží</div>
+<div class="desc">Dva prúžky vzoriek pri 60 Hz. Okno 0,7 s dá 42 vzoriek, okno 1,0 s dá 60. Sieť má pevný počet vstupov, takže živá cesta musí dať presne taký počet, aký sa použil pri tréningu.</div>
+<div class="stage"></div></div>
+
+<h2 id="s3">3 · V1 – robotové gestá a ľudia pre robot</h2>
+<div class="why"><b>Prečo:</b> čisté GRU zo zoo vzniklo na 6 gestách a na všetkých ľuďoch vrátane Barbory. Robot potrebuje aj posun hore a dole a gestá, ktoré nerobí každý.</div>
+<div class="how"><b>Ako:</b> pribudli dve gestá (POINT, FINGERS_IN_HLAFWAY), nahral ich len Dano. Z tréningu sa vynechali Barbora, Michal a Tomáš. Model sa trénuje raz na všetkom bez krížovej validácie.</div>
+<div class="anim" id="v1f"><div class="ttl">Vizuál 4 – V1: sada gest a sada ľudí (čo pribudlo a kto vypadol)</div>
+<div class="desc">Vľavo gestá: šedé zo zoo, zelené nové (len Dano). Vpravo ľudia: zelení zostávajú, červení sa z tréningu vynechali.</div>
+<div class="stage"></div></div>
+<div class="risk"><b>Riziko:</b> bez krížovej validácie nemá model skóre na neznámom človeku. Dve gestá pozná len Dano.</div>
+
+<h2 id="s4">4 · Kalibrácia a V2</h2>
+<p>Kalibrácia prevádza surové hodnoty (impulzy zariadenia) na <b>spoločnú škálu</b>, aby rovnaké číslo znamenalo rovnakú námahu u každého človeka. Pre každý kanál sa sleduje dvojica úrovní: <b>hladina pokoja</b> a <b>referenčná hladina</b> (silná kontrakcia). Výsledok: <code>y = max(0, (x − pokoj) · 600 / (ref − pokoj))</code> (<code>CALIBRATION_TARGET_LEVEL = 600</code>, režim <code>affine</code>).</p>
+
+<div class="anim" id="ca"><div class="ttl">Vizuál 5a – Ako sa kalibrácia aplikuje na 8 kanálov, krok za krokom (reálne údaje Dana)</div>
+<div class="desc">① surové mediány držania → ② odpočítaná hladina pokoja → ③ delenie rozdielom (ref − pokoj) a násobenie 600 → ④ výsledok. Vľavo referencia V1, vpravo V2. Žltá čiarka = hladina pokoja kanála.</div>
+<div class="ctl">Gesto: <select id="ca_g"></select></div><div class="stage"></div>
+<div class="note"><b>Reálne dáta:</b> <code>datasets/Dano/calibration_v2_report.json</code> (medián držania z 3 nahrávok, <code>rest</code>, <code>ref_v1</code>, <code>ref_a</code>). Veľký rozdiel referencií (napr. CH3: V1 = 651, V2 = 128) vzniká tak, že V1 berie maximum z p95 jedného držania, V2 robustný medián cez všetky držania namapovaný na šablóny. Ani jedna škála nie je „správna“ sama o sebe – rozhoduje, ako s ňou klasifikátor uspeje.</div></div>
+
+<div class="anim" id="ct"><div class="ttl">Vizuál 5b – Čo kalibrácia sleduje: hladina pokoja a referencia ako maximum cez gestá</div>
+<div class="desc">Pre každý kanál sa postupne pridávajú gestá (farebné bodky = medián držania). Biely znak ukazuje „referenciu = najvyššia úroveň, akú kanál kedy dosiahol“. Prečo maximum cez gestá: kanál, ktorý jedno gesto nechá tiché, by inak dostal mierku z takmer nuly a bol by delený šumom.</div>
+<div class="stage"></div>
+<div class="note"><b>Reálne dáta:</b> mediány držania a hladiny pokoja Dana. Biely znak je skutočná <code>ref_v1</code> (V1 berie p95 jedného držania, preto leží nad mediánmi). Os je odmocninová, aby boli vidno aj nízke hladiny pokoja.</div></div>
+
+<div class="anim" id="cm"><div class="ttl">Vizuál 5c – Multi-calib: to isté gesto pod viacerými kalibračnými škálami</div>
+<div class="desc">Tréning V2–V4 opakuje Danove okná pod 12 (V3, V4, V4W) alebo 16 (V2) rôznymi skutočnými kalibráciami. Sieť tak vidí to isté gesto v rôznych škálach a učí sa to, čo sa nemení: tvar profilu.</div>
+<div class="ctl"><span class="note">Počet škál:</span><button data-n="12" class="on">12</button><button data-n="16">16</button></div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> surový profil je skutočný medián FIST (Dano); škály sú náhodné odchýlky ±35 % okolo skutočnej referencie V1 (vymyslené, nie skutočné sweepy). Skutočné sweepy zaznamenal Dano v minulosti; ich hodnoty sa tu nepoužili.</div></div>
+
+<div class="anim" id="sm"><div class="ttl">Vizuál 5d – Prečo multi-calib: sieť sa pokazí, keď je živá škála iná ako tréningová</div>
+<div class="desc">Číslo z V2 reportu, meranie na staršom modeli naučenom na odvodenej škále.</div><div class="stage"></div>
+<div class="note">Zdroj: text V2 reportu: POINT správne 350 z 350 na odvodenej škále; pri živom sweepe z toho momentu bol POINT zamenený za FIST v 151 z 280 okien (správne 129 z 280). Nové modely sa tak nemerali.</div></div>
+
+<h3>V1 vs V2 – ako V2 škáluje</h3>
+<div class="cols"><div class="card"><h4>V1</h4><ul><li>1 držanie na gesto</li><li>referencia = max cez gestá z p95 jedného držania (peaky)</li><li>žiadny cieľ, len škála</li></ul></div>
+<div class="card"><h4>V2 (<code>emg_app/calibration_v2.py</code>)</h4><ul><li>3–5 držaní na gesto, celý časový priebeh (preskočí sa 0,5 s začiatku a 0,3 s konca)</li><li>cieľ = záporná log-vierohodnosť nasadeného klasifikátora</li><li>ochrana: penalta λ = 0,01, clamp 0,5–2×, leave-one-hold-out brána, fallback na V1</li></ul></div></div>
+<div class="anim" id="cp"><div class="ttl">Vizuál 5e – V2 pipeline: stage A (šablóny, multi-start) → výber štartu → stage B → brána</div>
+<div class="desc">Žltá bodka prechádza krokmi; v spodnom riadku je opis aktívneho kroku. Brána rozhodne, či sa použije V2, alebo ostane V1 s uvedením dôvodu.</div><div class="stage"></div></div>
+<div class="anim" id="cd"><div class="ttl">Vizuál 5f – Stage B: coordinate descent na log-gainoch (clamp 0,5–2×, λ = 0,01)</div>
+<div class="desc">Každý kanál (a globálny gain) sa skúša posunúť o ± krok; prijme sa len zlepšenie ceny o viac než 1e-4. Kroky 0,30 → 0,15 → 0,07.</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> algoritmus je rovnaký ako <code>stage_b()</code>, ale cenová funkcia je kvadratická hračka (skutočná je záporná log-vierohodnosť klasifikátora, trieda-vyvážená, REST váha 1,5). Dva cieľové gainy (CH6 a CH8) sú úmyselne mimo clampu – algoritmus sa zastaví na hranici.</div></div>
+
+<h3>Alert orientácie pásky (V2)</h3>
+<div class="why"><b>Prečo:</b> v jednom prípade boli „prehodené strany“ gest spôsobené tým, že páska bola nasadená zrkadlovo. Model nebol vinný – profil kanálov nesedel s referenciou.</div>
+<div class="anim" id="or"><div class="ttl">Vizuál 5g – Alert orientácie: 8 podov v kruhu, zrkadlenie a otočenie, kosínusová zhoda</div>
+<div class="desc">Vľavo referenčný profil, vpravo páska ako je nasadená. Farba podu = úroveň signálu. Animácia prevráti (alebo otočí) prsteň a zhoda profilu s referenciou sa zvýši.</div>
+<div class="ctl"><button data-m="mirror" class="on">zrkadlovo nasadená (obrátené poradie)</button><button data-m="rot">otočená o 2 pozície</button></div><div class="stage"></div>
+<div class="note">Zhoda 0,54–0,59 pri nasadení a 0,93–0,95 po obrátení poradia kanálov sú hodnoty z V2 reportu (neprepočítané). Tvar profilu je skutočný Danov medián WAVE_RIGHT, ale rozmiestnenie podov a samotná animácia sú ilustrácia. Pre otočenie o 2 pozície číslo zhody v reporte nie je, preto sa nezobrazuje.</div></div>
+
+<h2 id="s5">5 · V3 – prechodové okná v tréningu</h2>
+<div class="why"><b>Prečo:</b> robot reagoval neskoro a pri prechode pokoj → gesto na chvíľu ukázal iné gesto (fantóm). Sieť sa učila len na oknách <i>vnútri</i> gesta, takže prechodové okno (pol pokoj, pol gesto) nikdy nevidela a tipovala naň náhodne.</div>
+<div class="how"><b>Ako:</b> nahrávky sa lepia do prúdov REST + klip + REST a okná sa režú cez celý prúd. Okno dostane gesto, ak z neho aspoň polovica (θ = 0,5) tvorí gesto, inak REST.</div>
+<div class="anim" id="st"><div class="ttl">Vizuál 6a – Zlepený prúd REST + klip + REST a kĺzavé okno 0,7 s (θ = 0,5)</div>
+<div class="desc">Biely rám je aktuálne okno, šírka 0,7 s, krok 0,15 s. Spodný pás ukazuje farbu štítku každého okna. Pozri, kedy okno prejde θ = 0,5.</div><div class="stage"></div>
+<div class="note">Dĺžka klipu (2,6 s) je ilustračná; medzera 1,6 s, rampa 0,25 s, okno 0,7 s a krok 0,15 s sú konštanty z kódu.</div></div>
+<div class="anim" id="tc"><div class="ttl">Vizuál 6b – Stará metóda (okná len vnútri gesta) vs prechody</div>
+<div class="desc">Horný pás: stará metóda berie len okná, ktoré sú celé v gestu, takže okná cez hranicu nikdy nevidí (červené). Dolný pás: nová metóda dá oknám cez hranicu štítok podľa θ.</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> počty okien sú z tejto ilustračnej geometrie (klip 2,6 s, okno 0,7 s, krok 0,15 s), nie z dát.</div></div>
+
+<h2 id="s6">6 · HMM „sticky“ dekodér</h2>
+<p>Model gesta pozerá len na jedno okno a môže sa pomýliť. HMM si drží „presvedčenie“ o tom, aké gesto sa robí, a pri každom okne ho aktualizuje: najprv zváži, ako sa gestá zvyčajne menia (prechodová tabuľka), potom vynásobí tým, čo hovorí nové okno. „Sticky“ znamená, že prechody sú nastavené tak, aby sa stav držal: <b>REST → REST 0,93, gesto → gesto 0,95, gesto → REST 0,25, gesto → iné gesto 0,01</b> (surové váhy; riadok sa pred použitím normalizuje na súčet 1).</p>
+<div class="anim" id="hg"><div class="ttl">Vizuál 7a – Graf stavov HMM: REST, gesto, iné gesto</div>
+<div class="desc">Veľkosť uzla = presvedčenie HMM. Hrubá šípka pri uzle = zotrvanie, šípky medzi uzlami = prechody (hodnoty z kódu). Animácia prehráva pokus: pokoj → fantóm UP → WAVE_RIGHT → pokoj. Všimni si, že fantóm UP neprevalí presvedčenie.</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> pravdepodobnosti modelu v pokuse sú ručne zvolené; prechodová tabuľka a pravidlá sú rovnaké ako v kóde (<code>robot_config.py</code>, <code>engine.StickyDecoder</code>).</div></div>
+<div class="anim" id="gl"><div class="ttl">Vizuál 7b – Krokový pokus: surový model vs HMM vs starý priemer 5</div>
+<div class="ctl"><button id="gl_prev">◀ Späť</button><button id="gl_next">Krok ▶</button><button id="gl_play">▶ Prehrať</button><button id="gl_rst">⟲ Od začiatku</button><span id="gl_info" class="note"></span></div>
+<div id="gl_out" style="overflow-x:auto"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> v krokoch 5 a 6 model omylom tipuje UP. Krok je 0,15 s, ako pri živom behu.</div></div>
+
+<h2 id="s7">7 · Brána (Gate)</h2>
+<p>HMM povie, aké gesto je najpravdepodobnejšie. Brána rozhodne, <b>či sa podľa toho robot pohne</b>: istota aspoň 0,5, to isté gesto 2× po sebe a držať sa aspoň 0,15 s. Potom prichádza pauza po akcii (cooldown 0,6 s) a prípadné opakovanie každých 1,2 s, kým gesto držíš. Profil „fast“ je 0,5 / 1 / 0,0.</p>
+<div class="anim" id="gt"><div class="ttl">Vizuál 8 – Brána: tri podmienky, časovač, cooldown a opakovanie (nová 0,5 / 2 / 0,15 vs stará 0,65 / 3 / 0,3)</div>
+<div class="desc">Horný riadok: nový reťazec (HMM + nová brána). Druhý: starý (priemer 5 + stará brána). Tri semafory = istota ≥ prah, počet po sebe ≥ N, čas ≥ T. Trojuholník = spustenie akcie. Dolný pás: po spustení pauza 0,6 s a opakovanie po 1,2 s.</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> vstup je rovnaký ručne zvolený pokus ako v časti 6; pravidlá brány a konštanty sú z kódu.</div></div>
+
+<h2 id="s8">8 · Starý vs nový reťazec, fantóm</h2>
+<p>Starý reťazec: okno 1,0 s → kĺzavý priemer 5 odpovedí (~0,75 s oneskorenia pri kroku 0,15 s) → brána 0,65 / 3 / 0,3. Nový: okno 0,7 s → HMM → brána 0,5 / 2 / 0,15. V aplikácii ich prepína tlačidlo <b>DECODER: HMM / LEGACY</b> (časť 11).</p>
+<div class="anim" id="c1"><div class="ttl">Vizuál 9a – Prepnutie z pokoja na WAVE_RIGHT: časová os s oneskorením</div>
+<div class="desc">Tenká čiara = surová odpoveď okna, hrubá = po dekodéri. Dva pásy pod grafom: čo sa zobrazí a čo drží brána. Biely trojuholník = spustenie akcie; čas od štartu gesta je v súhrne dole.</div><div class="stage"></div></div>
+<div class="anim" id="c2"><div class="ttl">Vizuál 9b – Fantóm: dve zlé okná (UP) pred správnym WAVE_RIGHT</div>
+<div class="desc">Pri starom reťazci sa na krátko zobrazí UP; HMM ho prebije nahromadeným dôkazom. V simulácii: zlé gesto zobrazené 0,26 s → 0,01 s na gesto.</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> pravdepodobnosti modelu v týchto dvoch animáciách sú syntetické; dekodér (priemer 5 / HMM so skutočnými konštantami) a brána sú verné kódu. Zmerané čísla sú v časti 12.</div></div>
+
+<h2 id="s9">9 · V4 – rezané klipy, kalibrácia V2 a zámeny gest</h2>
+<div class="why"><b>Prečo:</b> NN zamieňal WAVE_RIGHT s UP a OPEN s DOWN. UP aj DOWN mali u Dana po 39 nahrávok, ostatné gestá len 6–8, a profily WAVE_RIGHT a UP sú si veľmi podobné.</div>
+<div class="how"><b>Ako:</b> z voľných nahrávok sa automaticky vystrihli gestá podľa signálu: kalibrovaná obálka, hysterézny prah HI = 0,35 / LO = 0,18, zlievanie medzier &lt; 0,6 s, min. 0,8 s, kontext 0,4 s pokoja pred a po. Vzniklo 70 klipov (FIST 17, OPEN 16, THUMB_UP 15, WAVE_RIGHT 22). Kalibrácia V2 (časť 4) je pri tom voliteľná.</div>
+<div class="anim" id="cu"><div class="ttl">Vizuál 10a – Rezačka klipov na reálnej obálke voľnej nahrávky (hysteréza HI/LO, merge, min, kontext)</div>
+<div class="desc">① skenovanie obálky s hysterézou ② zlievanie blízkych úsekov a vyradenie krátkych/dlhých ③ pridanie 0,4 s pokoja pred a po.</div><div class="stage"></div>
+<div class="note"><b>Reálne dáta:</b> obálka voľnej nahrávky WAVE_RIGHT, Dano (prvých 40 s). Konštanty sú z <code>cut_takes.py</code>; algoritmus v animácii je jeho JavaScript kópia pre výrez. Celá nahrávka (<span id="cutdur"></span> s) dala <span id="cutn"></span> úsekov.</div></div>
+<div class="anim" id="cn"><div class="ttl">Vizuál 10b – Počet nahrávok Dana podľa gesta: pred → po</div>
+<div class="desc">Stĺpce sa animovane menia z „pred“ na „po“ rezania voľných nahrávok.</div><div class="stage"></div>
+<div class="note">„Pred“: UP/DOWN po 39, ostatné 6–8 (REST 6, FIST 7, OPEN 7, THUMB_UP 8, WAVE_LEFT 8, WAVE_RIGHT 8). „Po“: WAVE_RIGHT 30, FIST 24, OPEN 23, THUMB_UP 23 (pribudlo 22, 17, 16, 15); WAVE_LEFT 8 a REST 6 sa nezmenili. Čísla zo zadania a z logov.</div></div>
+<div class="anim" id="mo"><div class="ttl">Vizuál 11 – Zámeny WAVE_RIGHT ↔ UP a OPEN ↔ DOWN: morph profilov kanálov</div>
+<div class="desc">Stĺpce kanálov sa premieňajú z profilu jedného gesta na profil druhého. Čím podobnejšie profily, tým menej sa mení.</div>
+<div class="ctl"><button data-p="0" class="on">WAVE_RIGHT ↔ UP (0,974)</button><button data-p="1">OPEN ↔ DOWN (0,785)</button></div><div class="stage"></div>
+<div class="note">Kosínusové podobnosti 0,974 a 0,785 sú <b>zo zadania</b> (analýza matíc zámien), tu <b>neprepočítané</b>. Animované profily sú normované surové mediány z <code>calibration_v2_report.json</code> (nie kalibrované profily, z ktorých sú kosínusy), slúžia len na predstavu.</div></div>
+<div class="risk"><b>Nezmerané:</b> či V4 skutočne znížil zámeny. Nové modely sú natrénované aj na vystrihnutých klipoch, takže offline skóre by bolo vnútrovzorkové; potvrdí to až živý test.</div>
+
+<h2 id="s10">10 · V4W – oprava okna</h2>
+<div class="why"><b>Prečo:</b> pri NN V3 a V4 chýbal pri tréningu <code>--window 0.7</code>, takže sa sieť učila na oknách 1,0 s (60 vzoriek), kým robot jej naživo dáva 0,7 s natiahnuté na 60 vzoriek. Signál bol pre ňu asi 1,4× pomalší než pri tréningu.</div>
+<div class="how"><b>Ako:</b> rovnaký recept ako V4, ale s oknom 0,7 s. Model má 42 vzoriek na vstupe (potvrdené v <code>model.json</code>) a živá cesta mu dáva presne tú istú dĺžku.</div>
+<div class="anim" id="wf"><div class="ttl">Vizuál 12 – Natiahnutie signálu: tréning 1,0 s / živo 0,7 s → 60 vzoriek / V4W 0,7 s → 42 vzoriek</div>
+<div class="desc">Rovnaký krátky zášvih signálu vidí sieť v troch podobách. V strednom riadku je signál rozťahnutý, takže pre sieť „trvá“ dlhšie. Posuvník mení dĺžku živého okna (0,7–1,0 s); pri 0,7 s je faktor natiahnutia 1/0,7 ≈ 1,43×.</div>
+<div class="ctl">Dĺžka živého okna: <input type="range" id="wf_r" min="70" max="100" value="70"> <b id="wf_v"></b></div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> zášvih signálu je vymyslený (0,35 s), geometria (60 Hz, 42 / 60 vzoriek, faktor 1/L) je z kódu a z <code>model.json</code>.</div></div>
+<div class="help"><b>Prečo to pomáha:</b> tréning a prevádzka sú konzistentné. Ak je za zámenami aj tento nesúlad, V4W by ich mala znížiť. To nie je dokázané.</div>
+<div class="risk"><b>Pozor:</b> V4W nie je čistý test okna. Tréning si sám vybral 12 sweepov Dana a V4W má v sade aj sweep z 12-04T16:30, ktorý V4 nemala.</div>
+
+<h2 id="s11">11 · Živá cesta dát a prepínač dekodéra</h2>
+<p>Pásky → rolling okno → resample 60 Hz → kalibrácia → GRU → dekodér (HMM alebo LEGACY) → brána → robot. Každých 150 ms (<code>PREDICTION_INTERVAL_MS</code> / <code>NN_INTERVAL_MS</code>) sa okno signálu odošle klasifikátoru. V okne robot controlu je tlačidlo <b>DECODER: HMM / LEGACY</b> (predvolený HMM); prepnutie je okamžité a uloží sa do <code>robot_settings.json</code>. Brána sa pri prepnutí nemení, takže pri LEGACY treba hodnoty 0,65 / 3 / 0,3 nastaviť ručne.</p>
+<div class="anim" id="rs"><div class="ttl">Vizuál 13a – Resample na 60 Hz: nerovnomerné vzorky pásky → pravidelná mriežka</div>
+<div class="desc">Páska posiela približne 50 Hz, ale v dávkach (nepravidelné časy). Model dostane vždy pravidelnú mriežku 60 Hz, kde sa hodnoty dopočítajú lineárnou interpoláciou.</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> časy vzoriek a priebeh sú vymyslené (~50 Hz s dávkovým doručovaním).</div></div>
+<div class="anim" id="lp"><div class="ttl">Vizuál 13b – Tok jedného okna od pásky po robota, s vetvením dekodéra</div>
+<div class="desc">Žltá bodka nesie okno po ceste. V uzle „dekodér“ sa cesta vetví na HMM a LEGACY; tlačidlá prepínajú, ktorá vetva je aktívna (tak ako tlačidlo v aplikácii).</div>
+<div class="ctl"><span class="note">DECODER:</span><button data-d="hmm" class="on">HMM</button><button data-d="legacy">LEGACY</button></div><div class="stage"></div></div>
+
+<h2 id="s12">12 · Čo je dokázané a čo nie</h2>
+<div class="anim" id="ev"><div class="ttl">Vizuál 14 – Dôkazy: animované stĺpce len z čísel, ktoré sú v reporte</div>
+<div class="desc">Farebné štítky dôkazu: <span class="tag ev-sim">simulácia</span> offline na 54 vyčlenených udalostiach, <span class="tag ev-bench">benchmark</span> offline kalibrácie, <span class="tag ev-zoo">zoo CV</span> krížová validácia po osobách čistého GRU, <span class="tag ev-no">nezmerané</span> čiarkovaný prázdny rámik. Žiadna verzia nebola overená živým testom na hardvéri.</div><div class="stage"></div></div>
+<table>
+<tr><th>Zmena</th><th>Očakávaný efekt</th><th>Stav dôkazu</th></tr>
+<tr><td>Prechodové okná + HMM + brána</td><td>kratšia latencia, menej fantómov</td><td><span class="tag ev-sim">simulácia</span> 54 vyčlenených udalostí: latencia 1,58 → 0,89 s, zlé gesto 0,26 → 0,01 s, zásah 83 → 94 %. Offline, nie na hardvéri.</td></tr>
+<tr><td>Kalibrácia V2</td><td>presnejšie škálovanie</td><td><span class="tag ev-bench">benchmark</span> 3 ľudia: 75,9 → 83,4 % (k = 3). Barbore nepomohla. Odhad pri ablácii (89,5 %) je optimistický.</td></tr>
+<tr><td>Viac sweepov v tréningu</td><td>menšia citlivosť na kalibračnú škálu</td><td><span class="tag ev-bench">experiment</span> 3 vyčlenené sweepy (GRU 95–100 %), len jeden človek.</td></tr>
+<tr><td>Rezané klipy (V4)</td><td>menej zámen UP/WAVE_RIGHT a OPEN/DOWN</td><td><span class="tag ev-no">nezmerané</span> čaká sa na živý test.</td></tr>
+<tr><td>Oprava okna (V4W)</td><td>konzistentnosť tréning/prevádzka</td><td><span class="tag ev-no">nezmerané</span> chyba okna je potvrdená z kódu a z <code>model.json</code>, jej vplyv na presnosť nie.</td></tr>
+<tr><td>Čisté GRU (zoo)</td><td>východisko</td><td><span class="tag ev-zoo">zoo CV</span> 67,7 % na okno pri neznámom človeku (priemer 2 semien, ±15). Barbora 39, Betka 84, Bruno 69, Dano 76, Miso 70.</td></tr>
+</table>
+<div class="risk"><b>Čo nevieme:</b> modely V1 až V4W sa trénovali na všetkom bez krížovej validácie, takže nemajú skóre na neznámom človeku a ich čísla nejdú porovnať s číslom čistého GRU. Žiadna verzia nebola overená živým testom na hardvéri. Presné porovnanie všetkých verzií by vyžadovalo vlastný experiment s vyčlenenými nahrávkami; ten sa nerobil.</div>
+
+<h2 id="s13">13 · Slovníček – každý pojem s obrázkom</h2>
+<div class="cols">
+<div class="card"><h4>HMM („sticky“)</h4><p>Dekodér, ktorý si drží presvedčenie o aktuálnom geste a lepí sa na stav. Obrázky: Vizuál 7a, 7b. Fantóm na dve okná sa prehlasuje.</p></div>
+<div class="card"><h4>Brána (Gate)</h4><p>Rozhoduje, či sa robot pohne: istota ≥ 0,5, 2× po sebe, ≥ 0,15 s; potom cooldown a opakovanie. Obrázok: Vizuál 8.</p></div>
+<div class="card"><h4>Kalibrácia</h4><p>Dve hladiny na kanál (pokoj, referencia) a spoločná škála 600. Obrázky: Vizuály 5a–5g.</p></div>
+<div class="card"><h4>Prechodové okno</h4><p>Okno, ktoré je z časti pokoj a z časti gesto; štítok podľa podielu gesta θ = 0,5. Obrázky: Vizuály 6a, 6b.</p></div>
+<div class="card"><h4>Pozornosť a softmax</h4><p>Pozornosť váži kroky okna, softmax mení výstup na pravdepodobnosti so súčtom 100 %. Obrázok: Vizuál 3.</p></div>
+<div class="card"><h4>Okno a resample</h4><p>Okno 0,7 s = 42 vzoriek, 1,0 s = 60 vzoriek pri 60 Hz. Obrázky: Vizuály 3b, 12, 13a.</p></div>
+<div class="card"><h4>Multi-calib a prechody orientácie</h4><p>Tréning pod viacerými škálami; alert zrkadlovo nasadenej pásky. Obrázky: Vizuály 5c, 5g.</p></div>
+<div class="card"><h4>Rezačka klipov a hysteréza</h4><p>Dva prahy HI a LO zabránia chveniu hraníc. Obrázky: Vizuály 10a, 10b.</p></div>
+</div>
+<div class="ban" style="font-size:16px;margin-top:40px">Tento dokument nie je súčasťou článku. Je to mimo článku.</div>
+</main>
+<script>
+const D={"calib": {"rest": [63.0, 50.0, 55.5, 29.0, 49.0, 38.0, 24.0, 26.0], "ref_v1": [1000.5, 849.5, 651.3999999999999, 462.6000000000001, 976.4, 1079.85, 1038.6499999999999, 640.5], "ref_a": [1257.4020618556701, 638.168794220203, 127.69662921348315, 252.8237885462555, 569.3830508474576, 605.894972067039, 940.7379679144385, 464.6130837716602], "med": {"FIST": [62.0, 53.0, 60.0, 66.0, 156.0, 82.5, 104.0, 213.0], "OPEN": [122.5, 38.0, 67.0, 61.0, 104.0, 388.5, 187.5, 52.0], "THUMB_UP": [58.0, 51.0, 65.0, 61.0, 68.5, 109.0, 272.0, 191.0], "WAVE_LEFT": [676.0, 558.0, 350.0, 66.0, 68.0, 93.5, 70.0, 281.0], "WAVE_RIGHT": [75.0, 64.0, 91.0, 175.0, 609.0, 827.0, 561.0, 134.5], "UP": [34.0, 41.0, 75.0, 162.0, 382.0, 318.5, 128.5, 44.0], "DOWN": [109.0, 53.0, 85.0, 83.0, 144.0, 376.0, 724.0, 112.5]}, "target": 600.0}, "cut": {"t": [0.0, 0.04, 0.08, 0.13, 0.17, 0.2, 0.24, 0.28, 0.32, 0.36, 0.4, 0.45, 0.49, 0.52, 0.57, 0.6, 0.64, 0.69, 0.72, 0.76, 0.8, 0.84, 0.88, 0.93, 0.96, 1.01, 1.05, 1.08, 1.13, 1.16, 1.2, 1.25, 1.28, 1.32, 1.37, 1.41, 1.44, 1.48, 1.53, 1.56, 1.61, 1.64, 1.68, 1.72, 1.76, 1.81, 1.84, 1.88, 1.93, 1.96, 2.0, 2.06, 2.08, 2.13, 2.17, 2.2, 2.24, 2.29, 2.32, 2.36, 2.41, 2.45, 2.48, 2.53, 2.57, 2.61, 2.65, 2.7, 2.73, 2.77, 2.83, 2.85, 2.9, 2.93, 2.97, 3.01, 3.04, 3.09, 3.13, 3.16, 3.21, 3.25, 3.28, 3.33, 3.37, 3.4, 3.45, 3.49, 3.53, 3.57, 3.61, 3.65, 3.69, 3.73, 3.78, 3.82, 3.85, 3.89, 3.93, 3.97, 4.01, 4.05, 4.1, 4.13, 4.18, 4.21, 4.25, 4.3, 4.33, 4.37, 4.41, 4.45, 4.5, 4.54, 4.57, 4.62, 4.65, 4.7, 4.73, 4.77, 4.82, 4.86, 4.9, 4.93, 4.98, 5.01, 5.05, 5.09, 5.13, 5.18, 5.21, 5.25, 5.3, 5.34, 5.37, 5.41, 5.46, 5.49, 5.54, 5.58, 5.62, 5.66, 5.69, 5.74, 5.79, 5.81, 5.86, 5.9, 5.94, 5.98, 6.02, 6.05, 6.1, 6.13, 6.17, 6.22, 6.26, 6.29, 6.34, 6.38, 6.41, 6.46, 6.5, 6.54, 6.58, 6.62, 6.66, 6.7, 6.73, 6.78, 6.82, 6.85, 6.9, 6.94, 6.97, 7.02, 7.06, 7.1, 7.14, 7.18, 7.22, 7.26, 7.31, 7.34, 7.38, 7.43, 7.47, 7.51, 7.54, 7.59, 7.63, 7.66, 7.7, 7.75, 7.78, 7.83, 7.86, 7.91, 7.94, 7.99, 8.02, 8.07, 8.1, 8.14, 8.19, 8.22, 8.26, 8.31, 8.35, 8.39, 8.42, 8.46, 8.51, 8.54, 8.59, 8.63, 8.67, 8.7, 8.75, 8.79, 8.83, 8.87, 8.9, 8.94, 8.99, 9.03, 9.07, 9.11, 9.15, 9.19, 9.23, 9.26, 9.3, 9.35, 9.39, 9.43, 9.47, 9.5, 9.55, 9.59, 9.63, 9.68, 9.71, 9.75, 9.79, 9.84, 9.87, 9.91, 9.94, 9.98, 10.04, 10.07, 10.1, 10.15, 10.18, 10.22, 10.27, 10.3, 10.36, 10.4, 10.42, 10.47, 10.51, 10.54, 10.6, 10.64, 10.67, 10.72, 10.75, 10.79, 10.84, 10.87, 10.91, 10.95, 10.99, 11.03, 11.07, 11.11, 11.15, 11.19, 11.23, 11.27, 11.31, 11.35, 11.39, 11.44, 11.47, 11.51, 11.55, 11.6, 11.63, 11.67, 11.71, 11.75, 11.8, 11.83, 11.87, 11.92, 11.95, 11.99, 12.03, 12.07, 12.12, 12.15, 12.19, 12.24, 12.27, 12.32, 12.36, 12.39, 12.45, 12.47, 12.51, 12.56, 12.6, 12.63, 12.68, 12.71, 12.76, 12.8, 12.83, 12.89, 12.91, 12.96, 13.01, 13.04, 13.08, 13.12, 13.17, 13.2, 13.24, 13.28, 13.31, 13.37, 13.4, 13.44, 13.48, 13.52, 13.56, 13.6, 13.64, 13.68, 13.72, 13.76, 13.8, 13.84, 13.88, 13.92, 13.96, 14.01, 14.04, 14.08, 14.12, 14.16, 14.21, 14.24, 14.28, 14.32, 14.36, 14.41, 14.46, 14.48, 14.53, 14.56, 14.6, 14.64, 14.68, 14.72, 14.76, 14.8, 14.84, 14.89, 14.92, 14.96, 15.01, 15.05, 15.08, 15.12, 15.16, 15.21, 15.24, 15.28, 15.32, 15.37, 15.41, 15.44, 15.49, 15.52, 15.56, 15.6, 15.64, 15.69, 15.72, 15.76, 15.8, 15.85, 15.88, 15.92, 15.96, 16.0, 16.05, 16.08, 16.13, 16.17, 16.2, 16.25, 16.28, 16.33, 16.37, 16.4, 16.45, 16.49, 16.52, 16.56, 16.6, 16.64, 16.68, 16.73, 16.76, 16.8, 16.85, 16.89, 16.92, 16.98, 17.0, 17.05, 17.09, 17.13, 17.17, 17.21, 17.24, 17.29, 17.33, 17.37, 17.41, 17.44, 17.48, 17.53, 17.57, 17.6, 17.65, 17.69, 17.72, 17.78, 17.81, 17.85, 17.89, 17.93, 17.97, 18.01, 18.04, 18.09, 18.13, 18.17, 18.22, 18.25, 18.29, 18.33, 18.37, 18.42, 18.45, 18.49, 18.52, 18.57, 18.62, 18.64, 18.7, 18.73, 18.77, 18.81, 18.85, 18.9, 18.94, 18.97, 19.01, 19.05, 19.09, 19.14, 19.18, 19.21, 19.26, 19.29, 19.34, 19.37, 19.41, 19.46, 19.49, 19.53, 19.57, 19.62, 19.65, 19.69, 19.75, 19.77, 19.82, 19.85, 19.9, 19.94, 19.97, 20.02, 20.05, 20.09, 20.13, 20.17, 20.21, 20.25, 20.3, 20.34, 20.37, 20.42, 20.46, 20.49, 20.54, 20.57, 20.61, 20.66, 20.69, 20.75, 20.77, 20.82, 20.86, 20.9, 20.93, 20.99, 21.01, 21.06, 21.11, 21.14, 21.17, 21.22, 21.26, 21.29, 21.34, 21.38, 21.41, 21.46, 21.5, 21.53, 21.59, 21.62, 21.66, 21.7, 21.75, 21.79, 21.82, 21.86, 21.91, 21.94, 21.98, 22.02, 22.06, 22.11, 22.14, 22.18, 22.21, 22.26, 22.3, 22.33, 22.39, 22.42, 22.45, 22.51, 22.54, 22.58, 22.62, 22.66, 22.7, 22.74, 22.78, 22.83, 22.86, 22.91, 22.94, 22.99, 23.03, 23.06, 23.1, 23.14, 23.19, 23.23, 23.26, 23.3, 23.34, 23.38, 23.43, 23.46, 23.5, 23.55, 23.58, 23.63, 23.67, 23.7, 23.75, 23.78, 23.82, 23.88, 23.9, 23.95, 23.99, 24.03, 24.06, 24.1, 24.15, 24.18, 24.23, 24.27, 24.3, 24.35, 24.38, 24.42, 24.46, 24.5, 24.55, 24.59, 24.62, 24.67, 24.72, 24.74, 24.79, 24.82, 24.86, 24.92, 24.95, 24.99, 25.03, 25.07, 25.1, 25.15, 25.18, 25.22, 25.27, 25.31, 25.34, 25.39, 25.42, 25.46, 25.51, 25.55, 25.59, 25.63, 25.67, 25.71, 25.75, 25.78, 25.83, 25.87, 25.91, 25.95, 25.99, 26.03, 26.08, 26.11, 26.15, 26.19, 26.23, 26.27, 26.31, 26.36, 26.38, 26.43, 26.47, 26.51, 26.55, 26.59, 26.63, 26.67, 26.71, 26.75, 26.79, 26.83, 26.88, 26.91, 26.95, 26.99, 27.03, 27.07, 27.12, 27.15, 27.19, 27.23, 27.27, 27.31, 27.35, 27.4, 27.43, 27.47, 27.51, 27.55, 27.59, 27.63, 27.68, 27.71, 27.76, 27.8, 27.84, 27.88, 27.93, 27.97, 28.0, 28.05, 28.07, 28.11, 28.15, 28.2, 28.23, 28.28, 28.32, 28.36, 28.4, 28.43, 28.48, 28.51, 28.55, 28.6, 28.64, 28.67, 28.73, 28.75, 28.8, 28.84, 28.88, 28.91, 28.96, 29.0, 29.03, 29.08, 29.11, 29.16, 29.2, 29.24, 29.29, 29.32, 29.36, 29.4, 29.44, 29.47, 29.53, 29.56, 29.6, 29.65, 29.68, 29.72, 29.76, 29.8, 29.84, 29.88, 29.92, 29.97, 30.0, 30.04, 30.07, 30.12, 30.16, 30.2, 30.25, 30.28, 30.33, 30.36, 30.41, 30.44, 30.48, 30.53, 30.56, 30.61, 30.65, 30.69, 30.73, 30.76, 30.81, 30.84, 30.88, 30.93, 30.96, 31.0, 31.05, 31.08, 31.12, 31.17, 31.2, 31.25, 31.28, 31.32, 31.37, 31.4, 31.44, 31.5, 31.53, 31.56, 31.6, 31.65, 31.68, 31.73, 31.77, 31.8, 31.85, 31.88, 31.92, 31.96, 32.01, 32.04, 32.09, 32.12, 32.17, 32.21, 32.25, 32.29, 32.33, 32.36, 32.41, 32.44, 32.5, 32.53, 32.57, 32.61, 32.65, 32.69, 32.72, 32.77, 32.82, 32.84, 32.89, 32.92, 32.97, 33.01, 33.06, 33.09, 33.13, 33.17, 33.22, 33.25, 33.29, 33.34, 33.37, 33.41, 33.46, 33.49, 33.53, 33.57, 33.62, 33.65, 33.69, 33.73, 33.78, 33.81, 33.85, 33.89, 33.94, 33.97, 34.02, 34.05, 34.09, 34.13, 34.18, 34.21, 34.26, 34.29, 34.34, 34.37, 34.41, 34.45, 34.5, 34.53, 34.57, 34.62, 34.66, 34.69, 34.73, 34.78, 34.81, 34.85, 34.89, 34.93, 34.97, 35.01, 35.05, 35.1, 35.13, 35.18, 35.21, 35.25, 35.3, 35.34, 35.37, 35.42, 35.46, 35.5, 35.54, 35.57, 35.62, 35.66, 35.69, 35.74, 35.78, 35.81, 35.86, 35.89, 35.94, 35.98, 36.02, 36.05, 36.1, 36.14, 36.17, 36.22, 36.26, 36.29, 36.34, 36.38, 36.41, 36.46, 36.49, 36.53, 36.59, 36.61, 36.66, 36.7, 36.73, 36.78, 36.82, 36.86, 36.9, 36.94, 36.98, 37.02, 37.06, 37.1, 37.14, 37.18, 37.21, 37.26, 37.3, 37.34, 37.38, 37.42, 37.45, 37.5, 37.54, 37.58, 37.63, 37.66, 37.7, 37.75, 37.78, 37.83, 37.86, 37.9, 37.95, 37.98, 38.02, 38.06, 38.1, 38.14, 38.18, 38.22, 38.26, 38.3, 38.35, 38.38, 38.42, 38.46, 38.5, 38.54, 38.58, 38.62, 38.66, 38.7, 38.74, 38.79, 38.82, 38.87, 38.9, 38.94, 38.98, 39.02, 39.06, 39.1, 39.14, 39.18, 39.23, 39.27, 39.3, 39.34, 39.39, 39.42, 39.46, 39.5, 39.54, 39.59, 39.62, 39.66, 39.7, 39.74, 39.79, 39.83, 39.86, 39.91, 39.94, 39.98], "e": [9.3, 12.9, 17.6, 19.5, 19.7, 18.6, 19.1, 17.9, 17.3, 17.0, 16.7, 15.1, 13.1, 11.6, 10.4, 8.2, 7.6, 11.3, 14.8, 15.4, 14.5, 12.6, 7.6, 2.4, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.1, 0.0, 0.1, 0.1, 0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.3, 0.3, 0.3, 0.4, 0.4, 0.3, 0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.2, 0.2, 0.4, 0.6, 0.8, 0.7, 0.7, 0.4, 0.2, 0.1, 0.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2, 2.8, 14.5, 36.1, 74.4, 131.0, 205.5, 286.8, 385.3, 483.1, 574.7, 644.5, 692.6, 701.0, 687.3, 661.8, 637.7, 621.3, 620.7, 614.5, 603.8, 588.9, 571.5, 548.1, 537.6, 527.8, 525.3, 518.3, 507.1, 496.0, 494.9, 489.0, 478.8, 475.0, 469.5, 459.2, 462.0, 501.6, 545.9, 565.3, 549.2, 496.9, 400.7, 294.3, 206.7, 144.9, 102.8, 79.5, 62.9, 51.4, 44.3, 40.3, 32.1, 24.7, 19.5, 18.0, 16.8, 16.9, 15.6, 12.7, 9.3, 7.5, 5.7, 4.4, 4.3, 7.1, 10.1, 11.9, 12.8, 13.3, 10.8, 8.0, 7.6, 8.3, 8.3, 8.3, 8.3, 7.5, 6.2, 5.0, 4.6, 4.6, 5.2, 6.7, 8.5, 8.6, 8.0, 6.8, 4.8, 8.7, 30.7, 87.6, 168.4, 279.1, 408.8, 547.3, 646.0, 721.6, 766.8, 778.8, 746.5, 717.2, 692.3, 668.9, 653.3, 654.0, 651.2, 640.6, 623.0, 612.5, 607.0, 603.7, 598.9, 599.9, 594.0, 589.0, 581.2, 573.9, 562.2, 551.7, 537.4, 514.2, 487.5, 457.7, 422.1, 383.1, 352.4, 322.5, 298.3, 299.1, 301.8, 295.3, 272.7, 254.0, 219.0, 181.4, 148.1, 128.7, 103.5, 73.4, 51.4, 42.1, 39.7, 39.7, 42.3, 41.1, 38.8, 38.0, 38.3, 36.5, 32.1, 26.0, 22.8, 20.1, 17.9, 17.6, 18.9, 16.7, 15.9, 16.2, 16.5, 18.4, 22.4, 24.5, 23.9, 23.4, 21.4, 19.0, 17.1, 17.3, 18.1, 19.3, 20.1, 19.0, 16.9, 14.6, 11.5, 9.9, 12.1, 18.9, 26.0, 30.5, 32.7, 33.2, 36.5, 51.8, 83.3, 129.9, 193.6, 273.2, 360.4, 437.2, 491.7, 522.5, 535.8, 527.0, 515.4, 510.0, 510.2, 508.5, 505.5, 498.0, 496.0, 492.4, 483.0, 477.6, 474.2, 464.4, 455.6, 448.6, 440.5, 436.9, 433.7, 430.7, 429.1, 431.9, 432.5, 435.3, 442.2, 458.3, 474.3, 480.1, 470.7, 435.8, 376.2, 301.5, 234.6, 175.4, 132.4, 103.7, 84.2, 64.4, 53.3, 48.4, 42.4, 36.5, 32.4, 26.0, 18.6, 12.9, 9.9, 7.7, 6.6, 5.4, 4.4, 3.0, 1.9, 1.5, 2.2, 3.1, 3.9, 4.3, 4.8, 4.7, 4.4, 4.1, 3.8, 3.1, 3.0, 3.4, 3.5, 3.6, 3.9, 3.5, 2.4, 1.8, 1.3, 0.6, 0.2, 0.3, 0.3, 0.9, 1.7, 2.2, 2.3, 2.3, 1.5, 0.8, 0.4, 1.1, 21.3, 63.5, 120.1, 194.8, 293.2, 393.7, 485.7, 572.3, 630.0, 650.2, 637.1, 608.0, 574.0, 551.9, 532.4, 512.3, 488.5, 461.6, 429.7, 406.7, 397.7, 390.8, 382.2, 382.6, 390.4, 396.2, 397.0, 393.6, 384.2, 373.0, 361.3, 353.2, 333.5, 295.6, 245.5, 191.7, 137.5, 99.0, 80.5, 65.6, 54.1, 48.7, 42.0, 30.7, 23.5, 17.1, 10.8, 6.2, 5.0, 4.2, 3.6, 3.2, 2.8, 2.5, 2.4, 2.7, 7.2, 11.6, 14.4, 14.3, 13.7, 8.7, 3.8, 0.7, 0.4, 0.4, 0.4, 0.6, 2.2, 5.4, 8.7, 9.3, 9.4, 7.8, 4.8, 2.6, 5.5, 9.0, 10.8, 10.9, 9.8, 6.2, 2.5, 0.8, 2.1, 5.7, 9.5, 10.9, 18.4, 32.7, 62.2, 117.2, 194.0, 290.9, 394.1, 482.6, 539.0, 571.8, 576.5, 562.7, 547.2, 527.7, 510.3, 486.0, 463.2, 438.4, 424.3, 411.7, 406.7, 404.1, 396.7, 386.3, 371.9, 362.8, 352.4, 350.9, 348.4, 348.2, 341.2, 339.1, 337.7, 343.6, 350.0, 354.7, 355.5, 356.6, 353.6, 348.9, 347.4, 337.9, 322.7, 303.6, 278.8, 268.1, 283.4, 299.2, 294.5, 286.2, 254.9, 198.4, 140.3, 105.5, 81.2, 61.6, 45.6, 32.7, 20.3, 10.4, 5.8, 4.3, 2.9, 2.3, 1.4, 0.6, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.7, 0.5, 4.1, 7.8, 10.0, 10.0, 10.1, 6.4, 2.5, 0.4, 0.5, 0.4, 0.4, 0.3, 0.2, 0.1, 0.1, 0.1, 0.1, 0.7, 12.3, 34.5, 67.1, 113.6, 173.6, 243.2, 318.7, 390.0, 435.3, 465.2, 469.6, 447.7, 421.2, 409.9, 397.1, 383.6, 378.3, 367.5, 353.6, 340.5, 337.1, 342.3, 349.2, 351.9, 356.1, 353.4, 343.5, 333.5, 327.9, 317.5, 310.9, 300.5, 288.1, 275.9, 269.6, 264.0, 262.2, 257.7, 238.1, 207.7, 190.3, 181.1, 177.3, 173.0, 165.8, 136.0, 94.3, 57.4, 36.2, 27.3, 25.0, 26.4, 26.0, 25.5, 27.9, 31.0, 29.0, 24.3, 18.4, 10.7, 4.7, 3.3, 5.3, 11.7, 28.8, 65.9, 127.2, 209.5, 294.7, 373.6, 436.2, 485.4, 508.8, 516.9, 513.1, 503.5, 476.9, 454.7, 440.7, 435.1, 431.4, 431.8, 426.6, 422.0, 423.1, 417.9, 413.6, 407.3, 396.7, 374.7, 361.6, 352.5, 351.1, 348.6, 353.1, 355.8, 358.4, 359.9, 369.8, 378.7, 382.1, 384.4, 379.2, 356.2, 325.4, 342.0, 372.7, 400.0, 388.4, 373.3, 310.0, 224.0, 144.1, 112.7, 85.4, 60.7, 44.3, 33.3, 27.0, 24.7, 22.9, 21.9, 21.3, 22.2, 25.2, 28.3, 30.9, 35.9, 38.4, 37.0, 33.6, 30.1, 23.1, 16.2, 13.8, 14.5, 13.1, 10.3, 8.9, 7.3, 6.9, 7.8, 11.1, 13.1, 14.3, 13.4, 12.9, 13.3, 14.3, 13.9, 14.7, 14.2, 11.6, 8.9, 13.8, 22.7, 49.0, 99.4, 167.2, 251.9, 346.4, 426.8, 476.5, 505.1, 514.1, 507.1, 491.6, 479.8, 477.4, 468.2, 451.4, 436.3, 423.0, 404.7, 398.9, 402.4, 403.2, 402.9, 400.4, 387.8, 373.5, 363.0, 355.2, 347.0, 344.7, 344.3, 342.0, 344.8, 351.6, 355.7, 355.9, 363.7, 367.6, 371.6, 373.1, 376.7, 373.8, 367.7, 355.4, 336.2, 310.6, 283.4, 257.4, 236.2, 221.8, 223.7, 233.8, 252.8, 273.7, 297.7, 302.1, 301.5, 277.5, 242.3, 198.3, 164.7, 130.8, 111.0, 95.8, 82.4, 67.0, 52.7, 42.1, 35.0, 31.7, 34.6, 40.7, 46.5, 50.6, 56.3, 59.3, 57.2, 51.6, 48.0, 43.8, 40.9, 40.0, 38.6, 38.1, 38.9, 38.1, 36.6, 36.9, 35.8, 33.0, 31.3, 31.7, 32.4, 32.2, 31.0, 30.0, 29.0, 29.1, 30.0, 33.2, 35.4, 37.3, 37.3, 37.8, 38.7, 38.6, 36.8, 35.8, 34.5, 31.8, 30.6, 31.3, 32.8, 34.0, 35.8, 35.7, 35.4, 34.3, 33.8, 32.9, 33.3, 34.2, 33.5, 33.1, 32.6, 32.5, 31.9, 31.2, 28.1, 28.0, 27.8, 27.7, 28.4, 31.0, 29.9, 30.1, 29.7, 28.4, 28.3, 29.5, 27.4, 26.0, 27.7, 28.8, 26.9, 48.6, 95.8, 171.3, 259.6, 355.6, 435.5, 489.1, 516.3, 523.7, 527.3, 526.0, 522.8, 511.5, 501.0, 486.4, 483.7, 503.5, 529.1, 552.1, 569.7, 568.8, 540.9, 515.3, 492.8, 491.1, 490.8, 484.2, 455.3, 420.8, 364.4, 320.4, 290.2, 275.9, 260.4, 251.6, 225.0, 186.7, 150.4, 130.8, 110.8, 87.4, 72.8, 57.9, 37.1, 18.7, 13.1, 9.7, 7.7, 7.2, 6.7, 6.1, 5.6, 5.1, 4.5, 4.3, 4.0, 3.6, 3.4, 2.7, 2.5, 2.6, 2.3, 1.7, 1.4, 1.4, 1.3, 1.5, 1.7, 1.8, 1.5, 1.3, 8.1, 23.8, 48.6, 82.2, 133.2, 196.3, 270.1, 339.1, 399.8, 435.4, 448.6, 437.0, 419.9, 395.3, 376.8, 364.2, 361.2, 360.8, 364.9, 366.2, 364.0, 352.9, 342.6, 338.9, 341.4, 340.8, 342.3, 343.1, 345.6, 345.5, 351.0, 354.6, 349.3, 322.3, 290.8, 263.1, 247.5, 234.6, 231.1, 226.3, 217.3, 192.3, 156.9, 130.0, 111.8, 93.5, 76.2, 70.6, 59.3, 45.6, 30.3, 22.9, 18.1, 16.0, 13.0, 10.4, 7.7, 5.9, 4.4, 3.7, 4.3, 4.4, 4.4], "rest": 3.521399284920875, "hi": 193.8476906268738, "lo": 101.40349197506809, "n_spans_full": 22, "dur_full": 80.83547973632812, "C": {"PAD": 0.4, "MIN": 0.8, "MAX": 6.0, "MERGE": 0.6, "HI": 0.35, "LO": 0.18}}};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const sk=(x,d=1)=>Number(x).toFixed(d).replace('.',',');
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const COL={REST:'#94a3b8',WAVE_RIGHT:'#22c55e',UP:'#a855f7',DOWN:'#ec4899',FIST:'#ef4444',OPEN:'#06b6d4',THUMB_UP:'#eab308',WAVE_LEFT:'#f97316',POINT:'#84cc16',FINGERS_IN_HLAFWAY:'#14b8a6',ml:'#3b82f6',nn:'#f59e0b'};
+const svg=(w,h,inner)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg>`;
+const T=(x,y,s,cls='',anchor='start',extra='')=>`<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}" ${extra}>${s}</text>`;
+const C=D.calib;
+
+/* ------------------------------------------------ harness */
+function mkAnim(id,dur,render){
+  const root=document.getElementById(id),stage=$('.stage',root);
+  const tb=document.createElement('div');tb.className='tb';
+  tb.innerHTML='<button class="play">▶ Play</button><button class="rst">⟲ Restart</button><input type="range" min="0" max="1000" value="0" aria-label="čas animácie"><span class="tt"></span>';
+  root.insertBefore(tb,stage);
+  const bp=$('.play',tb),br=$('.rst',tb),rg=$('input',tb),tt=$('.tt',tb);
+  let t=0,playing=false,last=0,started=false;
+  const A={
+    draw(){render(clamp(t/dur,0,1),t,stage,A);rg.value=Math.round(1000*t/dur);tt.textContent=t.toFixed(1)+' / '+dur.toFixed(1)+' s'},
+    play(){if(t>=dur)t=0;playing=true;last=performance.now();bp.textContent='⏸ Pause';requestAnimationFrame(step)},
+    pause(){playing=false;bp.textContent='▶ Play'},
+    set(u){t=dur*u;A.draw()}
+  };
+  function step(now){if(!playing)return;t+=(now-last)/1000;last=now;if(t>=dur){t=dur;A.draw();A.pause();return}A.draw();requestAnimationFrame(step)}
+  bp.onclick=()=>playing?A.pause():A.play();
+  br.onclick=()=>{t=0;A.draw();A.play()};
+  rg.oninput=()=>{A.pause();t=dur*rg.value/1000;A.draw()};
+  new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting&&!started){started=true;if(!RM)A.play()}})},{threshold:.25}).observe(root);
+  if(RM)t=dur;
+  A.draw();
+  return A;
+}
+function btnGroup(sel,cb){const bs=$$(sel);bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b)})}
+function overlap(a0,a1,b0,b1){return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0))}
+const pc=v=>Math.round(v*100)+' %';
+
+/* ------------------------------------------------ V1: version timeline */
+const VER=[
+ {k:'GRU',nm:'čisté GRU',sub:'zoo · 6 gest',c:'#9aa6b8',d:[['base','6 gest: FIST, OPEN, REST, THUMB_UP, WAVE_LEFT, WAVE_RIGHT'],['base','5 ľudí vrátane Barbory, krížová validácia po osobách (67,7 %)'],['base','okno 0,7 s, jedna odvodená kalibrácia na človeka'],['base','len model – žiadny dekodér ani brána']]},
+ {k:'V1',nm:'V1',sub:'8 gest, robot',c:'#3b82f6',d:[['new','2 nové gestá: POINT a FINGERS_IN_HLAFWAY (len Dano)'],['rm','Barbora, Michal a Tomáš vynechaní z tréningu'],['new','dekodér: kĺzavý priemer 5 odpovedí'],['new','brána 0,65 / 3 / 0,3'],['chg','trénuje sa raz na všetkom, bez krížovej validácie']]},
+ {k:'V2',nm:'V2',sub:'UP/DOWN, viac kalibrácií',c:'#3b82f6',d:[['chg','gestá prepísané na UP a DOWN a nahraté nanovo'],['new','tréning Dana pod 16 skutočnými sweepmi (multi-calib)'],['new','alert orientácie pásky (zrkadlovo / otočená)']]},
+ {k:'V3',nm:'V3',sub:'prechody, HMM, brána',c:'#f59e0b',d:[['new','prechodové okná: zlepené prúdy REST + klip + REST, θ = 0,5'],['chg','dekodér: HMM namiesto priemeru 5'],['chg','brána 0,5 / 2 / 0,15'],['chg','12 sweepov namiesto 16'],['rm','chyba: NN okno 1,0 s v tréningu vs 0,7 s natiahnuté živo']]},
+ {k:'V4',nm:'V4',sub:'rezané klipy, kalibrácia V2',c:'#f59e0b',d:[['new','70 klipov vystrihnutých z voľných nahrávok (FIST 17, OPEN 16, THUMB_UP 15, WAVE_RIGHT 22)'],['new','kalibrácia V2 voliteľná v aplikácii (V1 alebo V2)']]},
+ {k:'V4W',nm:'V4W',sub:'oprava okna 0,7 s',c:'#34d399',d:[['fix','NN okno 0,7 s v tréningu aj živo → 42 vzoriek'],['chg','sada sweepov: pribudol sweep z 12-04T16:30 (V4 ho nemala)']]}];
+const KN={base:'základ',new:'pribudlo',chg:'zmenené',fix:'oprava',rm:'ubudlo'};
+(function(){
+  let sel=0,last=-1;const det=$('#tl_d');
+  const A=mkAnim('tl',5,(u,t,st)=>{
+    const x=i=>80+i*148,p=u*5;let s=`<line x1="40" y1="90" x2="1010" y2="90" stroke="#2b3546" stroke-width="3"/><line x1="40" y1="90" x2="${40+(x(5)-40)*clamp(p/5,0,1)}" y2="90" stroke="#3b82f6" stroke-width="3"/>`;
+    VER.forEach((v,i)=>{const on=p>=i-.001,r=on?(i===sel?14:10):4;
+      s+=`<g data-v="${i}" opacity="${on?1:.25}"><circle cx="${x(i)}" cy="90" r="${r+8}" fill="transparent"/>${i===sel?`<circle cx="${x(i)}" cy="90" r="19" fill="none" stroke="#fff" stroke-width="2"/>`:''}<circle cx="${x(i)}" cy="90" r="${r}" fill="${v.c}"/>`+T(x(i),52,v.nm,'bd','middle')+T(x(i),128,v.sub,'dim sm','middle')+`</g>`});
+    s+=T(40,24,'klikni na verziu ▾','dim sm');
+    st.innerHTML=svg(1040,150,s);
+    if(last!==sel){last=sel;const v=VER[sel];det.innerHTML='<b>'+v.nm+'</b> '+(sel?'– rozdiel oproti '+VER[sel-1].nm:'– východisko')+'<ul class="dlist">'+v.d.map(d=>`<li><span class="kind k-${d[0]}">${KN[d[0]]}</span>${d[1]}</li>`).join('')+'</ul>'}
+  });
+  $('#tl .stage').addEventListener('click',e=>{const g=e.target.closest('[data-v]');if(g){sel=+g.dataset.v;last=-1;A.draw()}});
+})();
+
+/* ------------------------------------------------ V2: interactive table */
+(function(){
+  const H=['Čisté GRU','V1','V2','V3','V4','V4W'];
+  const cat=(c,l,v)=>({c,l,v});
+  const ROWS=[
+   cat('dáta','Gestá',['6 (FIST, OPEN, REST, THUMB_UP, WAVE_LEFT, WAVE_RIGHT)','8: + POINT, FINGERS_IN_HLAFWAY (len Dano)','8: UP a DOWN (nahraté nanovo)','8: UP a DOWN','8: UP a DOWN','8: UP a DOWN']),
+   cat('dáta','Ľudia',['5 vrátane Barbory','Dano, Betka, Bruno, Miso','Dano, Betka, Bruno, Miso','Dano, Betka, Bruno, Miso','Dano, Betka, Bruno, Miso','Dano, Betka, Bruno, Miso']),
+   cat('dáta','Počet okien (NN)',['2 873','26 027','28 305','100 214','151 514','151 603']),
+   cat('kalibrácia','Kalibrácia pri tréningu',['jedna odvodená na človeka','jedna odvodená na človeka','Dano pod 16 skutočnými sweepmi','Dano pod 12 sweepmi','Dano pod 12 sweepmi','Dano pod 12 sweepmi']),
+   cat('dáta','Tréningové okná',['len vnútri gesta','len vnútri gesta','len vnútri gesta','zlepené prúdy REST + klip + REST','prechody + 70 rezaných klipov','prechody + 70 rezaných klipov']),
+   cat('okno','Okno tréning / živo',['0,7 s / –','0,7 s / 0,7 s','0,7 s / 0,7 s','1,0 s / 0,7 s natiahnuté','1,0 s / 0,7 s natiahnuté','0,7 s / 0,7 s']),
+   cat('dekodér','Dekodér odpovedí',['–','kĺzavý priemer 5','kĺzavý priemer 5','HMM','HMM','HMM']),
+   cat('brána','Brána (istota / počet / čas)',['–','0,65 / 3 / 0,3','0,65 / 3 / 0,3','0,5 / 2 / 0,15','0,5 / 2 / 0,15','0,5 / 2 / 0,15']),
+   cat('kalibrácia','Kalibrácia v aplikácii',['–','V1','V1 + alert orientácie pásky','V1','V1 alebo V2 na výber','V1 alebo V2 na výber'])];
+  let sel=5,timer=null;
+  const bar=$('#tb_b');
+  H.forEach((h,i)=>{const b=document.createElement('button');b.textContent=h;b.onclick=()=>{stop();sel=i;draw()};bar.appendChild(b)});
+  const pl=document.createElement('button');pl.textContent='▶ Prehrať';bar.appendChild(pl);
+  function stop(){if(timer){clearInterval(timer);timer=null;pl.textContent='▶ Prehrať'}}
+  pl.onclick=()=>{if(timer){stop();return}sel=0;draw();pl.textContent='⏸ Zastaviť';timer=setInterval(()=>{if(sel<5){sel++;draw()}else stop()},1400)};
+  function draw(){
+    $$('button',bar).forEach((b,i)=>b.classList.toggle('on',i===sel));
+    let h='<table><tr><th></th><th></th>'+H.map((x,i)=>`<th class="${i===sel?'sel':''}">${x}</th>`).join('')+'</tr>',n=0;
+    ROWS.forEach(r=>{h+=`<tr><td class="catx">${r.c}</td><th>${r.l}</th>`+r.v.map((v,i)=>{const ch=i>0&&v!==r.v[i-1];if(i===sel&&ch)n++;return `<td class="${i===sel?'sel ':''}${ch&&i===sel?'chg':''}">${v}</td>`}).join('')+'</tr>'});
+    $('#tb_t').innerHTML=h+'</table>';
+    $('#tb_n').textContent=sel===0?'Čisté GRU je východisko – nie je s čím porovnať.':'Oproti predošlej verzii ('+H[sel-1]+') sa zmenilo '+n+' z '+ROWS.length+' riadkov (oranžové bunky v stĺpci '+H[sel]+').';
+  }
+  draw();
+})();
+
+/* ------------------------------------------------ GRU flow */
+(function(){
+  let Tn=60;
+  const gest=['DOWN','FIST','OPEN','REST','THUMB_UP','UP','WAVE_LEFT','WAVE_RIGHT'],outv=[.02,.03,.04,.05,.02,.1,.02,.72];
+  const med=C.med.WAVE_RIGHT,mx=Math.max(...med);
+  const env=x=>Math.exp(-Math.pow((x-.6)/.22,2));
+  const A=mkAnim('gru',9,(u,t,st)=>{
+    const n=Tn,ci=Math.floor(clamp(u/.6,0,1)*(n-1)),attU=clamp((u-.6)/.2,0,1),outU=ease(clamp((u-.8)/.2,0,1));
+    let s=T(20,18,'vstup: 8 kanálov × '+n+' vzoriek ('+sk(n/60,1)+' s pri 60 Hz)','bd sm');
+    const lx=48,lw=232;
+    for(let c=0;c<8;c++){const y0=34+c*30,amp=med[c]/mx;
+      s+=T(lx-2,y0+16,'CH'+(c+1),'dim sm','end');
+      let d1='',d2='';for(let k=0;k<n;k++){const v=amp*(.2+.8*env(k/n))+.07*Math.sin(k*1.7+c*2.1),x=lx+8+k/(n-1)*lw,y=y0+25-clamp(v,0,1.05)*26;const seg=(k?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);d1+=seg;if(k<=ci)d2+=(d2?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}
+      s+=`<path d="${d1}" fill="none" stroke="#475569" stroke-width="1"/><path d="${d2}" fill="none" stroke="${COL.ml}" stroke-width="1.8"/>`}
+    const cx=lx+8+ci/(n-1)*lw;s+=`<line x1="${cx}" x2="${cx}" y1="30" y2="276" stroke="#fff" stroke-width="2"/>`+T(cx,290,'vzorka '+(ci+1)+'/'+n,'sm','middle');
+    // GRU
+    const gx=330;s+=`<rect x="${gx}" y="40" width="150" height="220" rx="10" fill="#3a2a12" stroke="${COL.nn}"/>`+T(gx+75,32,'GRU, 1 vrstva, 32 skrytých','bd sm','middle');
+    for(let j=0;j<12;j++){const h=Math.sin(j*1.3+ci*.18)*Math.min(1,.25+ci/n*1.2)*.9,y=65+j*15;s+=(h>0?`<rect x="${gx+75}" y="${y}" width="${h*58}" height="10" fill="${COL.nn}"/>`:'')+(h<0?`<rect x="${gx+75+h*58}" y="${y}" width="${-h*58}" height="10" fill="#7c4a12"/>`:'')}
+    s+=`<line x1="${gx+75}" x2="${gx+75}" y1="60" y2="248" stroke="#6b7280"/>`+T(gx+75,276,'skrytý stav h (aktualizuje sa každou vzorkou)','dim sm','middle');
+    s+=`<path d="M284 150 L${gx-2} 150" stroke="${COL.ml}" stroke-width="2" ${RM?'':'class="flow"'}/>`;
+    // attention
+    const ax=515,aw=170;s+=`<rect x="${ax-6}" y="40" width="${aw+12}" height="220" rx="10" fill="#1a2230" stroke="#3a465c"/>`+T(ax+aw/2,32,'pozornosť: váha každého kroku','bd sm','middle');
+    const w=[];let sw=0;for(let k=0;k<n;k++){const e=Math.exp(4*env(k/n));w.push(e);sw+=e}
+    const wm=Math.max(...w)/sw;
+    for(let k=0;k<n;k++){const h=(w[k]/sw)/wm*150*(k<=ci?1:0)*attU,x=ax+k*aw/n;s+=`<rect x="${x}" y="${230-h}" width="${Math.max(1,aw/n-1)}" height="${h}" fill="${COL.nn}" opacity=".85"/>`}
+    s+=T(ax+aw/2,248,'čas v okne →','dim sm','middle');
+    s+=`<path d="M482 150 L${ax-8} 150" stroke="${COL.nn}" stroke-width="2" ${RM?'':'class="flow"'}/>`;
+    // softmax
+    const ox=792;s+=T(ox+50,18,'softmax: 8 gest','bd sm','middle');
+    gest.forEach((g,i)=>{const y=34+i*29,v=outv[i]*outU;s+=T(ox-4,y+14,g,'sm','end')+`<rect x="${ox}" y="${y}" width="78" height="19" fill="#12171e" stroke="#2a3140"/><rect x="${ox}" y="${y}" width="${v*78}" height="19" fill="${COL[g]||'#64748b'}"/>`+T(ox+82,y+14,outU>0.05?pc(v):'','sm')});
+    s+=`<path d="M692 150 L${ox-80} 150" stroke="#34d399" stroke-width="2" ${RM?'':'class="flow"'}/>`;
+    st.innerHTML=svg(900,300,s);
+  });
+  $$('#gru .ctl button').forEach(b=>b.onclick=()=>{$$('#gru .ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');Tn=+b.dataset.t;A.draw()});
+})();
+
+/* ------------------------------------------------ 42 vs 60 */
+mkAnim('t42',6,(u,t,st)=>{
+  const x0=60,W=780,sc=W/60,cur=Math.floor(u*59.99);
+  let s='';
+  const strip=(y,n,col,title,sub)=>{s+=T(x0,y-12,title,'bd sm')+T(x0+W,y-12,sub,'dim sm','end');for(let k=0;k<n;k++){s+=`<rect x="${x0+k*sc}" y="${y}" width="${sc-1.5}" height="26" fill="${k<=cur?col:'#232a35'}"/>`}
+    s+=`<line x1="${x0}" x2="${x0}" y1="${y+32}" y2="${y+40}" stroke="#6b7280"/><line x1="${x0+n*sc}" x2="${x0+n*sc}" y1="${y+32}" y2="${y+40}" stroke="#6b7280"/>`};
+  strip(40,60,COL.nn,'60 vzoriek – okno 1,0 s (tréning V3 a V4)','60 vz. ÷ 60 Hz = 1,0 s');
+  strip(110,42,COL.nn,'42 vzoriek – okno 0,7 s (tréning V4W a živá cesta)','42 vz. ÷ 60 Hz = 0,7 s');
+  s+=T(x0,170,'Sieť má pevný počet vstupov (T). Tréning na 60 a živo 42 (alebo 0,7 s natiahnutých na 60) by bolo to isté ako poslať jej iný signál.','sm');
+  s+=T(x0,190,'Dĺžka okna v sekundách = T ÷ 60 Hz. Rozdiel 1,0 s ÷ 0,7 s ≈ 1,43×.','dim sm');
+  s+=`<line x1="${x0+42*sc}" x2="${x0+42*sc}" y1="30" y2="150" stroke="#fff" stroke-dasharray="4 4"/>`+T(x0+42*sc+4,62,'0,7 s','sm');
+  st.innerHTML=svg(900,206,s);
+});
+
+/* ------------------------------------------------ V1 gestures + people */
+mkAnim('v1f',5,(u,t,st)=>{
+  const gs=['FIST','OPEN','REST','THUMB_UP','WAVE_LEFT','WAVE_RIGHT','POINT','FINGERS_IN_HLAFWAY'],pe=[['Dano',1],['Betka',1],['Bruno',1],['Miso',1],['Barbora',0],['Michal',0],['Tomáš',0]];
+  let s=T(10,18,'Gestá','bd')+T(500,18,'Ľudia v tréningu','bd');
+  gs.forEach((g,i)=>{const nw=i>=6,p=clamp((u-.1-(nw?.35:0)-i*.03)/.2,0,1),y=30+i*30;s+=`<g opacity="${p}"><rect x="${10+(1-p)*30}" y="${y}" width="300" height="24" rx="6" fill="${nw?'#14532d':'#232a35'}" stroke="${COL[g]}" stroke-width="2"/>`+T(22+(1-p)*30,y+16,g,'sm bd')+(nw?T(300,y+16,'nové · len Dano','sm','end','style="fill:#bbf7d0"'):'')+`</g>`});
+  pe.forEach(([n,keep],i)=>{const p=clamp((u-.1-i*.04)/.2,0,1),drop=keep?0:ease(clamp((u-.65)/.25,0,1)),y=30+i*34;
+    s+=`<g opacity="${p*(1-.55*drop)}"><rect x="500" y="${y+drop*6}" width="220" height="26" rx="13" fill="${keep?'#14532d':'#4b1d1d'}"/>`+T(514,y+drop*6+17,n+(keep?'':'  (vynechaný)'),'sm bd')+(drop>.5?`<line x1="506" x2="714" y1="${y+drop*6+13}" y2="${y+drop*6+13}" stroke="#fca5a5" stroke-width="2"/>`:'')+`</g>`});
+  s+=T(500,288,'Model sa trénuje raz na všetkom, bez krížovej validácie.','dim sm');
+  st.innerHTML=svg(900,300,s);
+});
+
+/* ------------------------------------------------ calibration: apply (5a) */
+(function(){
+  const sel=$('#ca_g');Object.keys(C.med).forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;if(g==='WAVE_LEFT')o.selected=true;sel.appendChild(o)});
+  const A=mkAnim('ca',8,(u,t,st)=>{
+    const g=sel.value,m=C.med[g],rest=C.rest;
+    const caps=['① surový signál (medián držania, impulzy zariadenia)','② − hladina pokoja','③ ÷ (ref − pokoj) · 600 → spoločná škála','④ výsledok: toto vidí model'];
+    const sg=clamp((u-.08)/.84,0,1)*3,k=Math.min(2,Math.floor(sg)),f=ease(sg-k>1?1:sg-k);
+    const stage=sg<.15?0:sg<1?1:sg<2?2:3;
+    const panel=(ox,ref,title,color)=>{
+      const v0=m.slice(),v1=m.map((x,i)=>Math.max(0,x-rest[i])),v2=m.map((x,i)=>Math.max(0,x-rest[i])*C.target/Math.max(ref[i]-rest[i],1));
+      const st3=[v0,v1,v2];const vals=m.map((_,i)=>sg>=3?v2[i]:lerp(st3[k][i],st3[k+1]?st3[k+1][i]:v2[i],f));
+      const mxs=[v0,v1,v2].map(a=>Math.max(...a));const amax=(sg>=3?mxs[2]:lerp(mxs[k],mxs[Math.min(2,k+1)],f))*1.12;
+      let s=`<rect x="${ox}" y="20" width="430" height="260" fill="#12171e" stroke="#2a3140" rx="6"/>`+T(ox+10,38,title,'bd');
+      vals.forEach((v,i)=>{const h=Math.max(1,v/amax*190),x=ox+22+i*50;s+=`<rect x="${x}" y="${250-h}" width="40" height="${h}" fill="${color}" opacity=".9"/>`+T(x+20,244-h,Math.round(v),'sm','middle')+T(x+20,266,'CH'+(i+1),'dim sm','middle');
+        if(sg<1){const yr=250-rest[i]/amax*190;s+=`<line x1="${x-2}" x2="${x+42}" y1="${yr}" y2="${yr}" stroke="#fbbf24" stroke-width="2"/>`}});
+      s+=T(ox+10,54,'os 0 – '+Math.round(amax),'dim sm');
+      return s+T(ox+420,38,'ref: '+ref.map(x=>Math.round(x)).join(' '),'dim sm','end','style="font-size:9.5px"');
+    };
+    let s=panel(10,C.ref_v1,'V1 – referencia z jedného držania','#3b82f6')+panel(460,C.ref_a,'V2 – referencia (stage A, šablóny)','#22c55e');
+    s+=T(450,300,caps[stage],'bd','middle');if(sg<1)s+=T(450,316,'žltá čiarka = hladina pokoja kanála','dim sm','middle');
+    st.innerHTML=svg(900,324,s);
+  });
+  sel.onchange=()=>A.draw();
+})();
+
+/* ------------------------------------------------ calibration: what it tracks (5b) */
+mkAnim('ct',9,(u,t,st)=>{
+  const gs=Object.keys(C.med),n=gs.length,gi=clamp(u/.8,0,1)*n,x0=60,W=800,y0=24,H=210;
+  const all=[].concat(...gs.map(g=>C.med[g]),C.ref_v1),mx=Math.max(...all)*1.05,Y=v=>y0+H-Math.sqrt(v/mx)*H;
+  let s=`<rect x="${x0-10}" y="${y0-8}" width="${W+20}" height="${H+30}" fill="#12171e" stroke="#2a3140" rx="6"/>`;
+  [0,50,100,250,500,1000].forEach(v=>{if(v<=mx)s+=`<line x1="${x0-6}" x2="${x0+W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#222a36"/>`+T(x0-10,Y(v)+4,v,'dim sm','end')});
+  for(let c=0;c<8;c++){const cx=x0+c*100+50;
+    s+=T(cx,y0+H+22,'CH'+(c+1),'dim sm','middle')+`<line x1="${cx-34}" x2="${cx+34}" y1="${Y(C.rest[c])}" y2="${Y(C.rest[c])}" stroke="#fbbf24" stroke-width="2.5"/>`;
+    let mm=0;gs.forEach((g,k)=>{if(k+1<=gi+.001||k<gi){const v=C.med[g][c],pp=clamp(gi-k,0,1);mm=Math.max(mm,v);s+=`<circle cx="${cx-30+k*10}" cy="${Y(v)}" r="${4*pp+.01}" fill="${COL[g]}"/>`}});
+    if(mm>0)s+=`<line x1="${cx-34}" x2="${cx+34}" y1="${Y(mm)}" y2="${Y(mm)}" stroke="#fff" stroke-dasharray="3 3"/>`;
+    if(u>.85){const a=clamp((u-.85)/.15,0,1);s+=`<path d="M${cx-8} ${Y(C.ref_v1[c])-7} L${cx+8} ${Y(C.ref_v1[c])-7} L${cx} ${Y(C.ref_v1[c])+2}z" fill="#fff" opacity="${a}"/>`}}
+  s+=`<g>`+gs.map((g,k)=>`<circle cx="${x0+k*118}" cy="${y0+H+44}" r="5" fill="${COL[g]}"/>`+T(x0+k*118+9,y0+H+48,g,'sm')).join('')+`</g>`;
+  s+=T(x0,y0+H+68,'žltá = hladina pokoja (medián REST) · biela prerušovaná = doterajšie maximum cez gestá · biely ▼ = skutočná ref_v1 (p95 jedného držania)','dim sm');
+  s+=T(x0+W,y0+4,'gestá pridané: '+Math.min(n,Math.floor(gi+.001))+' / '+n,'sm','end');
+  st.innerHTML=svg(900,y0+H+82,s);
+});
+
+/* ------------------------------------------------ multi-calib (5c) */
+(function(){
+  let N=12;
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const gauss=()=>{let a=rnd()||.5,b=rnd();return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*b)};
+  const SC=[];for(let i=0;i<16;i++)SC.push(C.ref_v1.map(r=>r*Math.exp(clamp(.35*gauss(),-.6,.6))));
+  const raw=C.med.FIST,rest=C.rest;
+  const A=mkAnim('cm',8,(u,t,st)=>{
+    const shown=Math.min(N,Math.floor(u*(N+1.5))+1),cols=4,rows=Math.ceil(N/cols),cw=205,ch=rows===3?78:62;
+    let s=T(10,16,'surový profil FIST (Dano) → kalibrovaný pod škálou č. 1…'+N,'bd sm');
+    for(let i=0;i<N;i++){const gx=10+(i%cols)*(cw+14),gy=26+Math.floor(i/cols)*(ch+16),on=i<shown;
+      s+=`<g opacity="${on?1:.12}"><rect x="${gx}" y="${gy}" width="${cw}" height="${ch}" fill="#12171e" stroke="${i===shown-1?'#fbbf24':'#2a3140'}"/>`+T(gx+4,gy+11,'škála '+(i+1),'dim sm');
+      raw.forEach((x,c)=>{const v=Math.max(0,x-rest[c])*C.target/Math.max(SC[i][c]-rest[c],1),h=clamp(v/700,0,1)*(ch-18);s+=`<rect x="${gx+8+c*24}" y="${gy+ch-2-h}" width="19" height="${h}" fill="${COL.FIST}" opacity=".9"/>`});
+      s+=`</g>`}
+    const gy=26+rows*(ch+16)+4;
+    // spread band
+    s+=T(10,gy+10,'rozptyl hodnôt kanála medzi škálami (min – max) pre to isté gesto:','bd sm');
+    for(let c=0;c<8;c++){const vs=[];for(let i=0;i<shown;i++)vs.push(Math.max(0,raw[c]-rest[c])*C.target/Math.max(SC[i][c]-rest[c],1));const lo=Math.min(...vs),hi=Math.max(...vs),x=60+c*100;
+      s+=T(x+20,gy+86,'CH'+(c+1),'dim sm','middle')+`<rect x="${x}" y="${gy+72-clamp(hi/700,0,1)*55}" width="40" height="${clamp((hi-lo)/700,0,1)*55+2}" fill="${COL.ml}" opacity=".8"/>`}
+    s+=T(10,gy+104,'Sieť vidí tú istú námahu ako rôzne čísla. Učí sa to, čo sa nemení – tvar profilu medzi kanálmi – a nie jednu konkrétnu škálu.','dim sm');
+    st.innerHTML=svg(900,gy+114,s);
+  });
+  $$('#cm .ctl button').forEach(b=>b.onclick=()=>{$$('#cm .ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');N=+b.dataset.n;A.draw()});
+})();
+
+/* ------------------------------------------------ mismatch (5d) */
+mkAnim('sm',4,(u,t,st)=>{
+  const f=ease(clamp((u-.1)/.6,0,1)),b=(y,lab,v,tot,col,txt)=>T(10,y+16,lab,'sm')+`<rect x="300" y="${y}" width="500" height="24" fill="#12171e" stroke="#2a3140"/><rect x="300" y="${y}" width="${v/tot*500*f}" height="24" fill="${col}"/>`+(f>.97?T(806,y+17,txt,'bd sm'):'');
+  let s=T(10,16,'POINT rozpoznaný správne (okná)','bd')+b(30,'odvodená škála (tréningová)',350,350,'#22c55e','350 / 350')+b(64,'živý sweep z toho momentu',129,280,'#ef4444','129 / 280')+b(98,'z toho zamenené za FIST',151,280,'#7f1d1d','151 / 280');
+  s+=T(10,150,'Model naučený na jednej škále sa pokazí, keď živá kalibrácia dá inú škálu → multi-calib v tréningu (Vizuál 5c).','dim sm');
+  st.innerHTML=svg(900,164,s);
+});
+
+/* ------------------------------------------------ pipeline V2 (5e) */
+mkAnim('cp',12,(u,t,st)=>{
+  const N=[
+   {x:20,y:20,w:210,h:70,t:['Meranie','pokoj ~5 s + každé gesto','3–5× po 3 s'],d:'Kalibračný dialóg: ComboBox CALIBRATION VERSION (V1 / V2). Každé gesto sa spraví viackrát, každé držanie sa posúdi (kontrast, úroveň).'},
+   {x:260,y:20,w:210,h:70,t:['prepare()','preskoč 0,5 s a 0,3 s','okná 1,0 s, krok 0,12 s'],d:'Z každého držania sa berie ustálená časť; každé okno je označený príklad. REST okná z pokoja.'},
+   {x:500,y:20,w:180,h:70,t:['Stage A (~50 ms)','kandidáti štartu:','v1 · v1_pool · templates'],d:'v1 = max p95 z držaní; v1_pool = p95 zlúčených dát; templates = vážený medián kanála mapujúci ustálené úrovne na šablóny z trénovacích dát.'},
+   {x:710,y:20,w:180,h:70,t:['Výber štartu','NLL nasadeného','klasifikátora → min.'],d:'Pre každého kandidáta sa spočíta trieda-vyvážená orezaná záporná log-vierohodnosť správnej triedy (REST váha 1,5). Vyberie sa najnižšia.'},
+   {x:20,y:150,w:300,h:90,t:['Stage B (15–35 s, predvolene 20 s)','coordinate descent na log-gainoch','8 kanálov + globálny, kroky 0,30 / 0,15 / 0,07','λ = 0,01, clamp 0,5 – 2×'],d:'Každé okno každého držania je príklad, nie len peak. Penalta λ·Σg² a clamp bránia pretrénovaniu pri 3 držaniach.'},
+   {x:360,y:150,w:250,h:90,t:['Brána (leave-one-hold-out)','prefit bez 1 držania gesta,','skóre V2 vs V1 na vynechaných'],d:'V2 sa ponúkne iba ak je aspoň taká dobrá ako V1 (tolerancia 0,5 b.), LOHO ≥ 50 %, v-sample ≥ V1 − 2 b. a držania sa nelíšia príliš (rozptyl ≤ 45 %).'},
+   {x:650,y:150,w:240,h:90,t:['Záznam kalibrácie','rest[], reference[] (tvar ako V1)','+ calibration_version 2, v1_fallback, dôvod'],d:'Ak V2 neprejde bránou, uložia sa čísla V1 a dôvod sa zobrazí. Tréning, LivePredictor aj NN worker nepotrebujú zmenu.'}];
+  const act=Math.min(6,Math.floor(u*7)),fr=u*7-act;
+  let s=`<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6z" fill="#64748b"/></marker></defs>`;
+  const cen=n=>[n.x+n.w/2,n.y+n.h/2];
+  [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]].forEach(([a,b])=>{const A=N[a],B=N[b];let x1=A.x+A.w,y1=A.y+A.h/2,x2=B.x,y2=B.y+B.h/2;if(a===3){x1=A.x+A.w/2;y1=A.y+A.h;x2=B.x+B.w/2;y2=B.y}
+    s+=`<path d="M${x1} ${y1} ${a===3?`C${x1} ${y1+30} ${x2+80} ${y2-30} ${x2+80} ${y2}`:`L${x2} ${y2}`}" stroke="#64748b" fill="none" marker-end="url(#ar)" stroke-width="1.6"/>`});
+  N.forEach((n,i)=>{const on=i===act,done=i<act;s+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" fill="${on?'#1f3a66':'#1a2230'}" stroke="${on?'#60a5fa':(done?'#22c55e':'#334155')}" stroke-width="${on?3:1.5}"/>`;n.t.forEach((l,j)=>s+=T(n.x+n.w/2,n.y+22+j*17,l,j===0?'bd':'sm','middle'))});
+  const a=cen(N[act]),b=cen(N[Math.min(6,act+1)]);s+=`<circle cx="${lerp(a[0],b[0],fr)}" cy="${lerp(a[1],b[1],fr)}" r="7" fill="#fbbf24"/>`;
+  const cap='▶ '+N[act].t[0]+': '+N[act].d,cut=cap.length>128?cap.lastIndexOf(' ',128):cap.length;
+  s+=T(20,268,cap.slice(0,cut),'sm')+T(20,284,cap.slice(cut).trim(),'sm')+T(20,306,'Rozhodnutie na konci: V2 ≥ V1 na vynechaných držaniach → ulož V2; inak → fallback V1 + dôvod.','dim sm');
+  st.innerHTML=svg(900,318,s);
+});
+
+/* ------------------------------------------------ coordinate descent (5f) */
+(function(){
+  const gt=[.45,-.3,.6,.1,-.2,-.95,.25,1.0],w=[1,1.2,.8,1,1.1,1,.9,1.3],lam=.01,lo=Math.log(.5),hi=Math.log(2);
+  const cost=g=>g.reduce((s,x,i)=>s+w[i]*(x-gt[i])**2,0)*.4+lam*g.reduce((s,x)=>s+x*x,0);
+  let g=Array(8).fill(0),best=cost(g),ev=1;const fr=[{g:g.slice(),cost:best,c:-2,ev,step:null}];
+  for(const step of [.30,.15,.07]){let imp=true,guard=0;while(imp&&guard++<40){imp=false;for(const c of [0,1,2,3,4,5,6,7,-1]){for(const sgn of [1,-1]){const g2=g.slice();if(c<0)for(let i=0;i<8;i++)g2[i]+=sgn*step;else g2[c]+=sgn*step;if(g2.some(x=>x<lo||x>hi))continue;ev++;const v=cost(g2);if(v<best-1e-4){g=g2;best=v;imp=true;fr.push({g:g.slice(),cost:best,c,ev,step});break}}}}}
+  mkAnim('cd',7,(u,t,st)=>{
+    const i=Math.min(fr.length-1,Math.floor(u*(fr.length-1))),F=fr[i],x0=110,W=520,L=x=>x0+(Math.log(x)-Math.log(.4))/(Math.log(2.5)-Math.log(.4))*W;
+    let s=`<rect x="${L(.5)}" y="20" width="${L(2)-L(.5)}" height="210" fill="#16301f" opacity=".6"/>`+T(L(.5),14,'clamp 0,5×','dim sm','middle')+T(L(2),14,'2×','dim sm','middle')+`<line x1="${L(1)}" x2="${L(1)}" y1="20" y2="230" stroke="#475569" stroke-dasharray="3 3"/>`+T(L(1),244,'1×','dim sm','middle');
+    for(let c=0;c<8;c++){const y=34+c*23,gain=Math.exp(F.g[c]);s+=T(8,y+13,'CH'+(c+1),'sm')+`<rect x="${x0}" y="${y}" width="520" height="15" fill="#12171e"/><rect x="${L(Math.min(gain,1))}" y="${y}" width="${Math.abs(L(gain)-L(1))}" height="15" fill="${F.c===c?'#fbbf24':'#3b82f6'}"/>`+T(x0+W+8,y+13,'×'+sk(gain,2),'sm')}
+    const y=34+8*23;s+=T(8,y+13,'globálny','sm')+`<rect x="${x0}" y="${y}" width="520" height="15" fill="#12171e"/>`+(F.c===-1?`<rect x="${x0}" y="${y}" width="520" height="15" fill="#fbbf24" opacity=".25"/>`:'');
+    const cx=700,cy=40,cw=190,ch=150;s+=`<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#12171e" stroke="#2a3140"/>`+T(cx,cy-8,'cena (NLL + λΣg²)','dim sm');
+    const c0=fr[0].cost,c1=fr[fr.length-1].cost;let d='';for(let k=0;k<=i;k++)d+=(k?'L':'M')+(cx+k/(fr.length-1)*cw)+' '+(cy+ch-(fr[k].cost-c1)/(c0-c1)*ch*.92-4);
+    s+=`<path d="${d}" fill="none" stroke="#22c55e" stroke-width="2.4"/>`+T(cx,cy+ch+20,'vyhodnotení: '+F.ev,'sm')+T(cx,cy+ch+38,'krok: '+(F.step==null?'–':sk(F.step,2)),'sm')+T(cx,cy+ch+56,'cena '+sk(F.cost,3)+' (štart '+sk(c0,3)+')','sm');
+    st.innerHTML=svg(900,264,s);
+  });
+})();
+
+/* ------------------------------------------------ orientation ring (5g) */
+(function(){
+  let mode='mirror';
+  const med=C.med.WAVE_RIGHT,mxv=Math.max(...med),p=med.map(v=>v/mxv);
+  const heat=v=>{const a=clamp(v,0,1);return `rgb(${Math.round(30+a*215)},${Math.round(60+a*100)},${Math.round(120-a*80)})`};
+  const A=mkAnim('or',8,(u,t,st)=>{
+    const f=ease(clamp((u-.25)/.5,0,1)),R=95,cy=140;
+    const ring=(cx,title,pos,col)=>{let s=T(cx,24,title,'bd','middle')+`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2a3140" stroke-dasharray="4 4"/>`;
+      for(let j=0;j<8;j++){const pp=pos(j);s+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="17" fill="${heat(col(j))}" stroke="#fff" stroke-width="1.2"/>`+T(pp[0],pp[1]+4,j+1,'sm bd','middle')}return s};
+    const th=j=>j*Math.PI/4;
+    let s=ring(170,'referenčný profil (správne nasadená páska)',j=>[170+R*Math.sin(th(j)),cy-R*Math.cos(th(j))],j=>p[j]);
+    let ttl,cos;
+    if(mode==='mirror'){const m=1-2*f;ttl=f<.5?'páska nasadená zrkadlovo':'poradie kanálov obrátené';
+      s+=ring(560,ttl,j=>[560+R*Math.sin(th(j))*m,cy-R*Math.cos(th(j))],j=>p[(8-j)%8]);cos=lerp(.565,.94,f)}
+    else{const phi=-2*Math.PI/4*(1-f);ttl=f<.5?'páska otočená o 2 pozície':'otočené späť';
+      s+=ring(560,ttl,j=>{const a=th(j)+phi;return [560+R*Math.sin(a),cy-R*Math.cos(a)]},j=>p[(j-2+8)%8]);cos=null}
+    s+=T(560,266,'úroveň signálu: tmavá = nízka, oranžová = vysoká','dim sm','middle');
+    if(cos!=null){s+=T(790,60,'kosínusová zhoda','bd sm','middle')+`<rect x="760" y="70" width="60" height="150" fill="#12171e" stroke="#2a3140"/><rect x="760" y="${220-cos*150}" width="60" height="${cos*150}" fill="${cos>.8?'#22c55e':'#ef4444'}"/>`+T(790,240,sk(cos,2),'bd','middle')+T(790,258,f<.1?'0,54–0,59 (report)':f>.9?'0,93–0,95 (report)':'prechod','dim sm','middle')}
+    else s+=T(790,120,'zhoda pre rotáciu','dim sm','middle')+T(790,138,'nie je v reporte','dim sm','middle');
+    s+=T(10,290,'Princíp: ak profil kanálov nesedí s referenciou ani po zosilnení, alert vie povedať, že problém nie je model, ale nasadenie pásky.','dim sm');
+    st.innerHTML=svg(900,302,s);
+  });
+  $$('#or .ctl button').forEach(b=>b.onclick=()=>{$$('#or .ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');mode=b.dataset.m;A.draw()});
+})();
+
+/* ------------------------------------------------ transitions: stitched stream (6a) */
+mkAnim('st',6,(u,t,st)=>{
+  const gap=1.6,ramp=.25,clip=2.6,tot=gap+ramp+clip+ramp+gap,x0=40,W=820,sx=W/tot,WS=.7,step=.15,gs=gap+ramp,ge=gs+clip;
+  let s=`<defs><linearGradient id="rg"><stop offset="0" stop-color="${COL.REST}"/><stop offset="1" stop-color="${COL.WAVE_RIGHT}"/></linearGradient><linearGradient id="rg2"><stop offset="0" stop-color="${COL.WAVE_RIGHT}"/><stop offset="1" stop-color="${COL.REST}"/></linearGradient></defs>`;
+  s+=`<rect x="${x0}" y="40" width="${gap*sx}" height="26" fill="${COL.REST}" opacity=".6"/><rect x="${x0+gap*sx}" y="40" width="${ramp*sx}" height="26" fill="url(#rg)"/><rect x="${x0+gs*sx}" y="40" width="${clip*sx}" height="26" fill="${COL.WAVE_RIGHT}" opacity=".85"/><rect x="${x0+ge*sx}" y="40" width="${ramp*sx}" height="26" fill="url(#rg2)"/><rect x="${x0+(ge+ramp)*sx}" y="40" width="${gap*sx}" height="26" fill="${COL.REST}" opacity=".6"/>`;
+  s+=T(x0+gap*sx/2,57,'REST 1,6 s','sm','middle')+T(x0+(gs+clip/2)*sx,57,'klip s gestom (ilustr. 2,6 s)','sm bd','middle','style="fill:#06210f"')+T(x0+(gap+ramp/2)*sx,36,'rampa','dim sm','middle')+T(x0+(ge+ramp/2)*sx,36,'rampa','dim sm','middle');
+  const maxA=tot-WS,a=Math.floor(clamp(u,0,1)*maxA/step)*step,win0=a,share=overlap(win0,win0+WS,gs,ge)/WS;
+  s+=T(x0,104,'štítok okna (podľa podielu gesta)','dim sm');
+  for(let w=0;w<=a+1e-9;w+=step){const sh=overlap(w,w+WS,gs,ge)/WS,g=sh>=.5;s+=`<rect x="${x0+(w+WS)*sx-step*sx/2}" y="110" width="${step*sx}" height="14" fill="${g?COL.WAVE_RIGHT:COL.REST}" opacity="${sh>0&&sh<.5?.55:1}" ${sh>0&&sh<.5?'stroke="#fff" stroke-width=".6"':''}/>`}
+  s+=`<rect x="${x0+win0*sx}" y="34" width="${WS*sx}" height="38" fill="none" stroke="#fff" stroke-width="2.5" rx="4"/>`;
+  s+=T(x0,160,'podiel gesta v okne','bd sm')+`<rect x="${x0+130}" y="148" width="300" height="16" fill="#12171e" stroke="#2a3140"/><rect x="${x0+130}" y="148" width="${300*share}" height="16" fill="${COL.WAVE_RIGHT}"/><line x1="${x0+280}" x2="${x0+280}" y1="144" y2="168" stroke="#fff" stroke-dasharray="3 3"/>`+T(x0+280,180,'θ = 0,5','sm','middle')+T(x0+440,161,sk(share*100,0)+' %','bd');
+  const lab=share===0?'REST (celé okno je pokoj)':(share>=.5?'WAVE_RIGHT (≥ θ)':'REST (0 < podiel < θ → ešte nie)');
+  s+=T(x0+520,161,'štítok: '+lab,'bd','start',`style="fill:${share>=.5?COL.WAVE_RIGHT:'#cbd5e1'}"`);
+  s+=T(x0,214,'Okná polovica-pokoj / polovica-gesto majú správny štítok, takže ich model neodhadne ako iné gesto (fantóm).','dim sm');
+  st.innerHTML=svg(900,230,s);
+});
+
+/* ------------------------------------------------ old vs new training windows (6b) */
+mkAnim('tc',7,(u,t,st)=>{
+  const gap=1.6,ramp=.25,clip=2.6,tot=gap+ramp+clip+ramp+gap,x0=40,W=820,sx=W/tot,WS=.7,step=.15,gs=gap+ramp,ge=gs+clip,a=clamp(u/.85,0,1)*(tot-WS);
+  let s=`<rect x="${x0}" y="14" width="${W}" height="22" fill="#232a35"/><rect x="${x0+gs*sx}" y="14" width="${clip*sx}" height="22" fill="${COL.WAVE_RIGHT}" opacity=".8"/>`+T(x0+gs*sx+clip*sx/2,30,'gesto','sm bd','middle','style="fill:#06210f"')+T(x0,10,'prúd REST + klip + REST','dim sm');
+  const lane=(y,title,newM)=>{let q=T(x0,y-6,title,'bd sm'),cnt=0,miss=0;
+    for(let w=0;w<=tot-WS+1e-9;w+=step){const sh=overlap(w,w+WS,gs,ge)/WS,done=w<=a+1e-9,x=x0+w*sx,inside=sh>.999,restOnly=sh===0,edge=!inside&&!restOnly;
+      if(!newM&&!inside&&!restOnly){if(done)miss++;q+=`<rect x="${x}" y="${y}" width="${WS*sx}" height="5" fill="none"/><rect x="${x+WS*sx/2-2}" y="${y}" width="4" height="${done?18:0}" fill="#ef4444" opacity=".85"/>`;continue}
+      if(done){cnt++;const col=sh>=.5?COL.WAVE_RIGHT:COL.REST;q+=`<rect x="${x+WS*sx/2-2}" y="${y}" width="4" height="18" fill="${col}"/>`}}
+    return [q,cnt,miss]};
+  const L1=lane(66,'Stará metóda: okná len vnútri gesta (a čistý REST)',false),L2=lane(126,'Nová metóda: okná cez celý prúd, štítok podľa θ = 0,5',true);
+  s+=L1[0]+L2[0]+T(x0,98,'okien: '+L1[1]+' · nikdy nevidené okná cez hranicu (červené): '+L1[2],'sm')+T(x0,158,'okien: '+L2[1]+' · okná cez hranicu majú štítok','sm');
+  s+=`<rect x="${x0+a*sx}" y="12" width="${WS*sx}" height="140" fill="none" stroke="#fff" stroke-opacity=".5"/>`;
+  s+=T(x0,188,'Červené čiarky = okná, ktoré je z časti pokoj a z časti gesto – staré tréningy ich nemali, a preto na nich model hádal.','dim sm');
+  st.innerHTML=svg(900,200,s);
+});
+
+/* ------------------------------------------------ HMM engine shared */
+const L3=['REST','WAVE_RIGHT','UP'],C3=[COL.REST,COL.WAVE_RIGHT,COL.UP];
+const RAWP=[[.85,.1,.05],[.88,.08,.04],[.86,.09,.05],[.84,.1,.06],[.6,.15,.25],[.3,.2,.5],[.3,.25,.45],[.2,.65,.15],[.1,.8,.1],[.08,.84,.08],[.07,.86,.07],[.1,.82,.08],[.25,.6,.15],[.6,.25,.15],[.8,.12,.08],[.85,.1,.05]];
+const HP={stay:.95,toR:.25,eps:.01,rst:.93,DT:.15};
+const TM=(()=>{const k=3,m=[[HP.rst,(1-HP.rst)/2,(1-HP.rst)/2]];for(let i=1;i<k;i++){const r=Array(k).fill(HP.eps);r[i]=HP.stay;r[0]=HP.toR;const s=r.reduce((a,b)=>a+b,0);m.push(r.map(v=>v/s))}return m})();
+function hmmSeq(raw){let b=[1/3,1/3,1/3];return raw.map(p=>{const pr=[0,1,2].map(j=>TM[0][j]*b[0]+TM[1][j]*b[1]+TM[2][j]*b[2]);const nb=pr.map((v,j)=>v*Math.max(p[j],1e-3));const s=nb.reduce((a,c)=>a+c,0);b=nb.map(v=>v/s);return b.slice()})}
+function maSeq(raw,n){return raw.map((_,i)=>{const a=raw.slice(Math.max(0,i-n+1),i+1);return [0,1,2].map(k=>a.reduce((s,p)=>s+p[k],0)/a.length)})}
+function gateSim(post,minc,stabN,conf){let cur=0,cnt=0,t0=0,stable=0;return post.map((p,i)=>{const now=i*HP.DT;let a=0;for(let k=1;k<3;k++)if(p[k]>p[a])a=k;const c=p[a],eff=c>=minc?a:0;
+  if(eff===cur)cnt++;else{cur=eff;cnt=1;t0=now}const el=now-t0;let fire=0;
+  if(cnt>=stabN&&el>=conf-1e-9&&eff!==stable){stable=eff;fire=eff>0?eff:-1}
+  return {a,c,eff,cnt,el,stable,fire,okC:c>=minc,okN:cnt>=stabN,okT:el>=conf-1e-9}})}
+const HB=hmmSeq(RAWP),MA=maSeq(RAWP,5),GN=gateSim(HB,.5,2,.15),GO=gateSim(MA,.65,3,.3);
+const argm=p=>{let a=0;for(let k=1;k<p.length;k++)if(p[k]>p[a])a=k;return a};
+
+/* ------------------------------------------------ HMM state graph (7a) */
+mkAnim('hg',10,(u,t,st)=>{
+  const i=Math.min(RAWP.length-1,Math.floor(u*(RAWP.length-.001))),b=HB[i],pos=[[150,150],[460,70],[460,235]],prev=i?argm(HB[i-1]):0,cur=argm(b);
+  let s=`<defs><marker id="hm" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#94a3b8"/></marker></defs>`;
+  const edge=(a,c,lab,dx=0,dy=0)=>{const pa=pos[a],pc2=pos[c],hot=(prev===a&&cur===c&&a!==c);const mx=(pa[0]+pc2[0])/2,my=(pa[1]+pc2[1])/2;
+    const ang=Math.atan2(pc2[1]-pa[1],pc2[0]-pa[0]),rA=30+b[a]*38,rB=30+b[c]*38,off=7;
+    const ox=-Math.sin(ang)*off,oy=Math.cos(ang)*off;
+    return `<path d="M${pa[0]+Math.cos(ang)*rA+ox} ${pa[1]+Math.sin(ang)*rA+oy} L${pc2[0]-Math.cos(ang)*(rB+8)+ox} ${pc2[1]-Math.sin(ang)*(rB+8)+oy}" stroke="${hot?'#fbbf24':'#64748b'}" stroke-width="${hot?3.5:1.5}" marker-end="url(#hm)"/>`+T(mx+ox*3+dx,my+oy*3+dy,lab,'sm','middle',`style="fill:${hot?'#fbbf24':'#cbd5e1'}"`)};
+  s+=edge(0,1,'REST → gesto (0,035)',-20,-6)+edge(1,0,'gesto → REST 0,25',16,16)+edge(0,2,'REST → gesto (0,035)',-20,24)+edge(2,0,'gesto → REST 0,25',16,-8)+edge(1,2,'gesto → iné 0,01',-62,0)+edge(2,1,'0,01',34,0);
+  [[0,'REST','REST drží 0,93'],[1,'WAVE_RIGHT','gesto drží 0,95'],[2,'UP','gesto drží 0,95']].forEach(([k,n,lab])=>{const r=30+b[k]*38;
+    s+=`<circle cx="${pos[k][0]}" cy="${pos[k][1]}" r="${r}" fill="${C3[k]}" opacity="${.35+.55*b[k]}" stroke="${k===cur?'#fff':'#334155'}" stroke-width="${k===cur?3:1.5}"/>`+T(pos[k][0],pos[k][1]+4,n,'bd','middle')+(k===0?T(pos[k][0],pos[k][1]+r+16,pc(b[k])+' · '+lab,'sm','middle'):T(pos[k][0]+r+10,pos[k][1]-2,pc(b[k]),'bd sm')+T(pos[k][0]+r+10,pos[k][1]+13,lab,'dim sm'))});
+  s+=`<path d="M${pos[0][0]-20} ${pos[0][1]-40} C${pos[0][0]-20} ${pos[0][1]-110} ${pos[0][0]+40} ${pos[0][1]-110} ${pos[0][0]+30} ${pos[0][1]-62}" fill="none" stroke="#64748b" stroke-width="1.3" marker-end="url(#hm)"/>`;
+  // right panel: raw model
+  s+=T(640,30,'model povedal (surovo), krok '+(i+1)+'/'+RAWP.length,'bd sm');
+  RAWP[i].forEach((v,k)=>{s+=T(640,56+k*26,L3[k],'sm')+`<rect x="730" y="${44+k*26}" width="140" height="16" fill="#12171e" stroke="#2a3140"/><rect x="730" y="${44+k*26}" width="${v*140}" height="16" fill="${C3[k]}"/>`+T(876,57+k*26,pc(v),'sm')});
+  s+=T(640,150,'HMM presvedčenie','bd sm');
+  b.forEach((v,k)=>{s+=T(640,176+k*26,L3[k],'sm')+`<rect x="730" y="${164+k*26}" width="140" height="16" fill="#12171e" stroke="#2a3140"/><rect x="730" y="${164+k*26}" width="${v*140}" height="16" fill="${C3[k]}"/>`+T(876,177+k*26,pc(v),'sm')});
+  const rawBad=argm(RAWP[i])===2;s+=T(640,268,rawBad?'Model tu omylom tipuje UP, HMM ho nezobrazí.':'',  'bd sm','start','style="fill:#fca5a5"');
+  s+=T(10,300,'Hodnoty na šípkach sú surové váhy z kódu; pred použitím sa riadok normalizuje na súčet 1.','dim sm');
+  st.innerHTML=svg(900,312,s);
+});
+
+/* ------------------------------------------------ HMM step trial (7b) */
+(function(){
+  let step=0,timer=null;const out=$('#gl_out'),info=$('#gl_info');
+  const bar=(v,c)=>'<span style="display:inline-block;width:'+Math.round(v*60)+'px;height:9px;background:'+c+';border-radius:2px;vertical-align:middle"></span> '+pc(v);
+  function draw(){
+    let h='<table><tr><th>krok</th><th>model povedal (surovo)</th><th>HMM presvedčenie (REST / WAVE_RIGHT / UP)</th><th>HMM odpoveď</th><th>starý priemer 5</th><th>brána: stav</th><th>robot</th></tr>';
+    for(let n=0;n<=step;n++){const raw=RAWP[n],bi=argm(HB[n]),ai=argm(MA[n]),ri=argm(raw),g=GN[n];
+      h+='<tr'+(n===step?' style="background:#1b2740"':'')+'><td>'+(n+1)+'</td><td'+(ri===2?' class="neg"':'')+'>'+L3[ri]+' '+pc(raw[ri])+'</td><td>'+HB[n].map((v,j)=>bar(v,C3[j])).join('<br>')+'</td><td>'+L3[bi]+' '+pc(HB[n][bi])+'</td><td'+(ai===2?' class="neg"':'')+'>'+L3[ai]+' '+pc(MA[n][ai])+'</td><td>'+L3[g.stable]+'</td><td>'+(g.fire>0?'🔥 '+L3[g.fire]:g.fire<0?'zastav':'')+'</td></tr>'}
+    out.innerHTML=h+'</table>';info.textContent='Krok '+(step+1)+'/'+RAWP.length+(argm(RAWP[step])===2?' – model tu omylom tipuje UP, HMM ho nezobrazí.':'');
+  }
+  function stop(){if(timer){clearInterval(timer);timer=null;$('#gl_play').textContent='▶ Prehrať'}}
+  $('#gl_next').onclick=()=>{stop();if(step<RAWP.length-1)step++;draw()};
+  $('#gl_prev').onclick=()=>{stop();if(step>0)step--;draw()};
+  $('#gl_rst').onclick=()=>{stop();step=0;draw()};
+  $('#gl_play').onclick=function(){if(timer){stop();return}if(step>=RAWP.length-1)step=0;draw();this.textContent='⏸ Pauza';timer=setInterval(()=>{if(step<RAWP.length-1){step++;draw()}else stop()},900)};
+  draw();
+})();
+
+/* ------------------------------------------------ gate (8) */
+mkAnim('gt',11,(u,t,st)=>{
+  const i=Math.min(RAWP.length-1,Math.floor(u*(RAWP.length-.001))),x0=140,W=720,dx=W/(RAWP.length-1);
+  let s='';
+  const lane=(y,title,G,post,thr,N,tm,col)=>{
+    let q=`<rect x="${x0}" y="${y}" width="${W+20}" height="64" fill="#12171e" stroke="#2a3140"/>`+T(8,y+16,title,'bd sm')+T(8,y+32,'brána '+thr+' / '+N+' / '+tm,'dim sm');
+    q+=`<line x1="${x0}" x2="${x0+W+20}" y1="${y+64-thr*64}" y2="${y+64-thr*64}" stroke="#fbbf24" stroke-dasharray="4 3"/>`+T(x0+W+22,y+64-thr*64+4,'prah '+sk(thr,2),'sm','start','style="fill:#fbbf24"');
+    for(let k=1;k<3;k++){let d='';for(let j=0;j<=i;j++)d+=(j?'L':'M')+(x0+j*dx)+' '+(y+64-post[j][k]*64);q+=`<path d="${d}" fill="none" stroke="${C3[k]}" stroke-width="2"/>`}
+    for(let j=0;j<=i;j++)if(G[j].fire!==0)q+=`<path d="M${x0+j*dx-7} ${y+64} l7 -13 l7 13z" fill="#fff"/>`;
+    const g=G[i];const lamp=(x,ok,lab)=>`<circle cx="${x}" cy="${y+78}" r="7" fill="${ok?'#22c55e':'#7f1d1d'}"/>`+T(x+12,y+82,lab,'sm');
+    q+=lamp(x0+30,g.okC,'istota '+pc(g.c)+' ≥ '+sk(thr,2))+lamp(x0+200,g.okN,'po sebe '+g.cnt+' ≥ '+N)+lamp(x0+350,g.okT,'čas '+sk(g.el,2)+' s ≥ '+sk(tm,2));
+    q+=T(x0+W+20,y+82,g.stable?'drží: '+L3[g.stable]:'drží: REST','bd sm','end');
+    return q};
+  s+=lane(16,'NOVÝ reťazec (HMM)',GN,HB,.5,2,.15,'#22c55e');
+  s+=lane(124,'STARÝ reťazec (priemer 5)',GO,MA,.65,3,.3,'#ef4444');
+  const cx=x0+i*dx;s+=`<line x1="${cx}" x2="${cx}" y1="10" y2="206" stroke="#fff" stroke-opacity=".6"/>`;
+  const fN=GN.findIndex(g=>g.fire>0),fO=GO.findIndex(g=>g.fire>0);
+  s+=T(8,232,'prvé spustenie akcie: nový krok '+(fN+1)+' ('+sk(fN*HP.DT,2)+' s), starý krok '+(fO<0?'–':(fO+1)+' ('+sk(fO*HP.DT,2)+' s)')+' (ilustratívny pokus)','sm');
+  // cooldown / repeat
+  const y=250,sx=W/3;s+=T(8,y+16,'držanie gesta','bd sm')+T(8,y+32,'cooldown / opakovanie','dim sm')+`<rect x="${x0}" y="${y}" width="${W}" height="26" fill="#12171e" stroke="#2a3140"/>`;
+  const tt=u*3;[[0,.6],[1.2,1.8],[2.4,3]].forEach(([a,b])=>{const w=clamp((tt-a)/(b-a),0,1)*(b-a)*sx;s+=`<rect x="${x0+a*sx}" y="${y}" width="${w}" height="26" fill="#3b2a12" stroke="${COL.nn}"/>`});
+  [0,1.2,2.4].forEach(a=>{if(tt>=a)s+=`<path d="M${x0+a*sx-7} ${y+46} l7 -13 l7 13z" fill="#fff"/>`+T(x0+a*sx,y+62,a?'opakovanie':'akcia','sm','middle')});
+  s+=T(x0+.3*sx,y+17,'pauza 0,6 s','sm','middle')+T(x0+W,y+44,'0 → 3 s držania gesta: akcia, pauza 0,6 s, ďalšia akcia po 1,2 s','dim sm','end');
+  st.innerHTML=svg(900,324,s);
+});
+
+/* ------------------------------------------------ decoder lab (9a, 9b) */
+const LAB={dt:.15,N:46,g0:1.65,g1:4.65};
+const sig=x=>1/(1+Math.exp(-x));
+const norm=p=>{const s=p.reduce((a,b)=>a+b,0);return p.map(x=>x/s)};
+function synthRaw(scn,old){const L=old?1.0:.7,out=[];
+  for(let i=0;i<LAB.N;i++){const t=i*LAB.dt,f=overlap(t-L,t,LAB.g0,LAB.g1)/L,w=.03*Math.sin(i*1.9)+.02*Math.sin(i*4.3);let p;
+    if(old){if(f===0)p=[.88,.04,.08];else if(f>=.92)p=[.1,.82,.08];else if(scn==='phantom'&&f<.4)p=[.2,.25,.55];else{const wr=.1+.78*f;p=[Math.max(.04,1-wr-.04),wr,.04]}}
+    else{const g=sig((f-.5)*14);p=[1-g-.02,g,.02];if(f===0)p=[.94,.03,.03]}
+    out.push(norm(p.map((x,k)=>Math.max(.01,x+(k===1?w:k===0?-w:0)))))}
+  return out}
+function labModel(scn){const rO=synthRaw(scn,true),rN=synthRaw(scn,false);const pO=maSeq(rO,5),pN=hmmSeq(rN);
+  const gs=(post,m,n,c)=>{const G=gateSim(post,m,n,c);return {st:G.map(g=>g.stable),fire:G.map(g=>g.fire)}};
+  return {rawO:rO,rawN:rN,pO,pN,gO:gs(pO,.65,3,.3),gN:gs(pN,.5,2,.15)}}
+function chainPanel(y0,title,raw,post,gate,i1,tag){
+  const x0=70,W=800,H=96,dx=W/(LAB.N-1);let s=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#12171e" stroke="#2a3140"/>`+T(8,y0+14,title,'bd sm')+T(8,y0+30,tag,'dim sm');
+  [.25,.5,.75].forEach(f=>{s+=`<line x1="${x0}" x2="${x0+W}" y1="${y0+H-f*H}" y2="${y0+H-f*H}" stroke="#222a36"/>`});
+  const ln=(arr,k,c,w,o)=>{let d='';for(let i=0;i<=i1;i++)d+=(i?'L':'M')+(x0+i*dx).toFixed(1)+' '+(y0+H-arr[i][k]*H).toFixed(1);return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/>`};
+  s+=ln(raw,1,C3[1],1,.35)+ln(raw,2,C3[2],1,.35)+ln(post,1,C3[1],2.6,1)+ln(post,2,C3[2],2.6,1);
+  const ly=y0+H+4;
+  for(let i=0;i<=i1;i++){const a=argm(post[i]);s+=`<rect x="${x0+i*dx-dx/2}" y="${ly}" width="${dx}" height="9" fill="${C3[a]}"/><rect x="${x0+i*dx-dx/2}" y="${ly+11}" width="${dx}" height="9" fill="${C3[gate.st[i]]}"/>`;if(gate.fire[i]>0)s+=`<path d="M${x0+i*dx-6} ${ly+34} l6 -11 l6 11z" fill="#fff"/>`}
+  return s+T(6,ly+8,'zobraz.','dim sm')+T(6,ly+19,'brána','dim sm')}
+function mkLab(id,scn){
+  const m=labModel(scn);
+  const lat=g=>{const i=g.fire.findIndex(f=>f===1);return i<0?null:i*LAB.dt-LAB.g0},ph=p=>p.reduce((s,q)=>s+(argm(q)===2?LAB.dt:0),0);
+  const lo=lat(m.gO),ln=lat(m.gN),po=ph(m.pO),pn=ph(m.pN);
+  const sm=document.createElement('div');sm.className='note';sm.id=id+'_r';document.getElementById(id).appendChild(sm);
+  mkAnim(id,6.9,(u,t,st)=>{
+    const i1=Math.min(LAB.N-1,Math.floor(t/LAB.dt)),x0=70,W=800,gx=LAB.g0/(LAB.dt*(LAB.N-1))*W,gw=(LAB.g1-LAB.g0)/(LAB.dt*(LAB.N-1))*W;
+    let s=T(8,22,'pravda','bd sm')+`<rect x="${x0}" y="10" width="${W}" height="16" fill="#12171e" stroke="#2a3140"/><rect x="${x0+gx}" y="10" width="${gw}" height="16" fill="${C3[1]}" opacity=".85"/>`+T(x0+gx+6,22,'WAVE_RIGHT drží gesto','sm bd','start','style="fill:#06210f"');
+    s+=chainPanel(40,'PRED (V1/V2)',m.rawO,m.pO,m.gO,i1,'okno 1,0 s, priemer 5, brána 0,65/3/0,3 s')+chainPanel(196,'PO (V3+)',m.rawN,m.pN,m.gN,i1,'okno 0,7 s, HMM, brána 0,5/2/0,15 s');
+    const cx=x0+i1*W/(LAB.N-1);s+=`<line x1="${cx}" x2="${cx}" y1="34" y2="350" stroke="#fff" stroke-opacity=".6"/>`;
+    s+=`<rect x="${x0}" y="358" width="9" height="9" fill="${C3[1]}"/>`+T(x0+14,366,'WAVE_RIGHT (tenká = surová, hrubá = po dekodéri)','dim sm')+`<rect x="${x0+400}" y="358" width="9" height="9" fill="${C3[2]}"/>`+T(x0+414,366,'UP (fantóm)','dim sm')+`<rect x="${x0+500}" y="358" width="9" height="9" fill="${C3[0]}"/>`+T(x0+514,366,'REST   ▲ = brána spustí akciu','dim sm');
+    st.innerHTML=svg(900,376,s);
+    sm.innerHTML=`Ilustračná odozva: <b>pred</b> ${lo==null?'–':sk(lo,2)+' s'} do akcie, zlé gesto zobrazené ${sk(po,2)} s · <b>po</b> ${ln==null?'–':sk(ln,2)+' s'} do akcie, zlé gesto zobrazené ${sk(pn,2)} s (syntetický príklad, nie merané čísla).`;
+  });
+}
+mkLab('c1','latency');mkLab('c2','phantom');
+
+/* ------------------------------------------------ cutter (10a) */
+(function(){
+  const c=D.cut,CC=c.C,e=c.e,tt=c.t,n=e.length,hi=c.hi,lo=c.lo;
+  $('#cutdur').textContent=sk(c.dur_full,0);$('#cutn').textContent=c.n_spans_full;
+  let on=false,start=0;const raw=[];
+  for(let i=0;i<n;i++){if(!on&&e[i]>=hi){on=true;start=i}else if(on&&e[i]<lo){on=false;raw.push([start,i])}}
+  if(on)raw.push([start,n]);
+  const merged=[];raw.forEach(([a,b])=>{if(merged.length&&tt[a]-tt[merged[merged.length-1][1]-1]<CC.MERGE)merged[merged.length-1][1]=b;else merged.push([a,b])});
+  const fin=merged.filter(([a,b])=>{const d=tt[b-1]-tt[a];return d>=CC.MIN&&d<=CC.MAX});
+  const rest=c.rest,top=Math.max(...e)*1.05;
+  mkAnim('cu',14,(u,t,st)=>{
+    const x0=50,W=830,y0=20,H=170,TX=tt[n-1],X=ti=>x0+ti/TX*W,Y=v=>y0+H-v/top*H;
+    const phase=u<.78?0:(u<.89?1:2),scan=phase===0?u/.78:1,ci=Math.floor(scan*(n-1));
+    let s=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#12171e" stroke="#2a3140"/>`;
+    s+=`<line x1="${x0}" x2="${x0+W}" y1="${Y(hi)}" y2="${Y(hi)}" stroke="#22c55e" stroke-dasharray="5 4"/>`+T(x0+W-4,Y(hi)-4,'HI = '+CC.HI+' (štart)','sm','end','style="fill:#4ade80"')+`<line x1="${x0}" x2="${x0+W}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="#f59e0b" stroke-dasharray="5 4"/>`+T(x0+W-4,Y(lo)+13,'LO = '+CC.LO+' (zostáva)','sm','end','style="fill:#fbbf24"')+`<line x1="${x0}" x2="${x0+W}" y1="${Y(rest)}" y2="${Y(rest)}" stroke="#475569"/>`+T(x0+4,Y(rest)-4,'pokoj (15. perc.)','dim sm');
+    let cs=false,cst=0;
+    for(let i=0;i<=ci;i++){if(!cs&&e[i]>=hi){cs=true;cst=i}else if(cs&&e[i]<lo){cs=false;if(phase===0)s+=`<rect x="${X(tt[cst])}" y="${y0}" width="${X(tt[i])-X(tt[cst])}" height="${H}" fill="#ef4444" opacity=".22"/>`}}
+    if(cs&&phase===0)s+=`<rect x="${X(tt[cst])}" y="${y0}" width="${X(tt[ci])-X(tt[cst])}" height="${H}" fill="#22c55e" opacity=".3"/>`;
+    let d='';for(let i=0;i<=ci;i++)d+=(i?'L':'M')+X(tt[i]).toFixed(1)+' '+Y(e[i]).toFixed(1);
+    s+=`<path d="${d}" fill="none" stroke="#60a5fa" stroke-width="1.5"/>`;
+    if(phase===0)s+=`<line x1="${X(tt[ci])}" x2="${X(tt[ci])}" y1="${y0}" y2="${y0+H}" stroke="#fff"/>`;
+    if(phase>=1)merged.forEach(([a,b])=>{const d2=tt[b-1]-tt[a],ok=d2>=CC.MIN&&d2<=CC.MAX;s+=`<rect x="${X(tt[a])}" y="${y0}" width="${X(tt[b-1])-X(tt[a])}" height="${H}" fill="${ok?'#ef4444':'#64748b'}" opacity="${ok?.3:.25}"/>`+(ok?'':T(X(tt[a]),y0+12,'✕','sm'))});
+    if(phase>=2)fin.forEach(([a,b])=>{const pa=tt[a]-CC.PAD,pb=tt[b-1]+CC.PAD;s+=`<rect x="${X(Math.max(0,pa))}" y="${y0+H+8}" width="${X(pb)-X(Math.max(0,pa))}" height="14" fill="#3b82f6" opacity=".75" rx="3"/><rect x="${X(tt[a])}" y="${y0+H+8}" width="${X(tt[b-1])-X(tt[a])}" height="14" fill="#22c55e" rx="3"/>`});
+    for(let ti=0;ti<=40;ti+=5)s+=T(X(ti),y0+H+(phase>=2?38:16),ti+' s','dim sm','middle');
+    const msg=phase===0?`① skenovanie obálky: štart keď obálka ≥ HI, koniec keď klesne pod LO – nájdených zatiaľ ${raw.filter(r=>r[1]<=ci).length} úsekov`:phase===1?`② zlievanie úsekov s medzerou &lt; ${sk(CC.MERGE,1)} s a vyradenie krátkych (&lt; ${sk(CC.MIN,1)} s) a dlhých (&gt; ${sk(CC.MAX,0)} s) – šedé sú vyradené`:`③ každý úsek dostane ±${sk(CC.PAD,1)} s skutočného pokoja (modrá = klip, zelená = označené gesto): ${fin.length} klipov v prvých 40 s`;
+    s+=T(x0,y0+H+(phase>=2?62:42),msg,'bd sm')+T(x0,y0+H+(phase>=2?80:60),'modrá čiara = kalibrovaná priemerná úroveň cez 8 kanálov, vyhladená 0,2 s (reálne dáta)','dim sm');
+    st.innerHTML=svg(900,y0+H+92,s);
+  });
+})();
+
+/* ------------------------------------------------ counts (10b) */
+mkAnim('cn',3.5,(u,t,st)=>{
+  const B={UP:39,DOWN:39,WAVE_RIGHT:8,FIST:7,OPEN:7,THUMB_UP:8,WAVE_LEFT:8,REST:6},A={UP:39,DOWN:39,WAVE_RIGHT:30,FIST:24,OPEN:23,THUMB_UP:23,WAVE_LEFT:8,REST:6},order=Object.keys(B),f=ease(clamp((u-.15)/.6,0,1));
+  let s='';order.forEach((g,i)=>{const v=lerp(B[g],A[g],f),y=14+i*30;s+=T(8,y+15,g,'sm bd')+`<rect x="130" y="${y}" width="${v/39*600}" height="20" rx="3" fill="${COL[g]}"/>`+T(130+v/39*600+8,y+15,Math.round(v)+(A[g]!==B[g]&&f>.99?'  (bolo '+B[g]+')':''),'sm')});
+  s+=T(130,262,f<.5?'PRED: UP a DOWN dominujú (po 39), ostatné 6–8':'PO: voľné nahrávky rozrezané → WAVE_RIGHT 30, FIST 24, OPEN 23, THUMB_UP 23','bd sm');
+  st.innerHTML=svg(900,274,s);
+});
+
+/* ------------------------------------------------ morph (11) */
+(function(){
+  const pairs=[['WAVE_RIGHT','UP'],['OPEN','DOWN']];let pi=0;
+  const A=mkAnim('mo',6,(u,t,st)=>{
+    const [a,b]=pairs[pi],ma=C.med[a],mb=C.med[b],na=Math.max(...ma),nb=Math.max(...mb),f=u<.5?ease(u/.5):1-ease((u-.5)/.5);
+    let s='';ma.forEach((v,i)=>{const x=60+i*100,va=v/na,vb=mb[i]/nb,h=lerp(va,vb,f)*170;s+=`<rect x="${x}" y="${200-h}" width="60" height="${h}" fill="${f<.5?COL[a]:COL[b]}" opacity=".9"/><rect x="${x-3}" y="${200-va*170}" width="3" height="${va*170}" fill="${COL[a]}"/><rect x="${x+60}" y="${200-vb*170}" width="3" height="${vb*170}" fill="${COL[b]}"/>`+T(x+30,218,'CH'+(i+1),'dim sm','middle')});
+    s+=T(10,16,'profil: '+a+' ⇄ '+b,'bd')+`<rect x="10" y="24" width="10" height="10" fill="${COL[a]}"/>`+T(24,33,a,'sm')+`<rect x="130" y="24" width="10" height="10" fill="${COL[b]}"/>`+T(144,33,b,'sm');
+    s+=T(450,240,'kosínusová podobnosť profilov podľa zadania: '+(pi?'0,785':'0,974'),'bd sm','middle');
+    st.innerHTML=svg(900,254,s);
+  });
+  $$('#mo .ctl button').forEach(b=>b.onclick=()=>{$$('#mo .ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');pi=+b.dataset.p;A.draw()});
+})();
+
+/* ------------------------------------------------ window fix (12) */
+(function(){
+  const env=t=>Math.exp(-Math.pow((t-1.0)/.12,2))+.04;
+  const A=mkAnim('wf',7,(u,t,st)=>{
+    const Lv=+$('#wf_r').value/100,te=.35+u*1.5,x0=70,W=760;$('#wf_v').textContent=sk(Lv,2)+' s  →  natiahnutie '+sk(1/Lv,2)+'×';
+    let s='';
+    const row=(y,Lw,S,col,title,sub,wpx)=>{
+      s+=T(x0,y-8,title,'bd sm')+T(x0+W,y-8,sub,'dim sm','end')+`<rect x="${x0}" y="${y}" width="${wpx}" height="70" fill="#12171e" stroke="#2a3140"/>`;
+      let d='';for(let k=0;k<S;k++){const tk=te-Lw+(k+.5)*Lw/S,v=env(tk),x=x0+(k+.5)/S*wpx,h=clamp(v,0,1)*60;s+=`<rect x="${x-wpx/S/2+.5}" y="${y+66-h}" width="${Math.max(1,wpx/S-1)}" height="${h}" fill="${col}" opacity=".9"/>`}
+      s+=T(x0,y+88,S+' vzoriek · '+sk(Lw/S*1000,1)+' ms na vzorku','dim sm')};
+    row(30,1.0,60,COL.nn,'TRÉNING V3/V4: okno 1,0 s → 60 vzoriek','okno 1,0 s',W);
+    row(150,Lv,60,COL.nn,'ŽIVO V3/V4: okno '+sk(Lv,2)+' s natiahnuté na 60 vzoriek','okno '+sk(Lv,2)+' s → ×'+sk(1/Lv,2),W);
+    row(270,.7,42,COL.nn,'V4W (TRÉNING aj ŽIVO): okno 0,7 s → 42 vzoriek','okno 0,7 s',W*.7);
+    s+=T(x0,376,'Zášvih má v riadku 1 aj 3 rovnaký počet vzoriek; v riadku 2 je rozťahnutý, takže pre sieť „trvá“ '+sk(1/Lv,2)+'× dlhšie.','sm');
+    st.innerHTML=svg(900,392,s);
+  });
+  $('#wf_r').oninput=()=>A.draw();
+})();
+
+/* ------------------------------------------------ resample (13a) */
+mkAnim('rs',7,(u,t,st)=>{
+  const x0=50,W=800,H=110,y0=30,dur=.5,X=ti=>x0+ti/dur*W,Y=v=>y0+H-v*H;
+  const f=ti=>.5+.4*Math.sin(ti*22)*Math.exp(-ti*2)+.25*Math.sin(ti*9);
+  const ts=[];let a=0,seed=3;while(a<dur){ts.push(a);seed=(seed*16807)%2147483647;const r=seed/2147483647;a+=r<.35?.007:.0275}
+  const grid=[];for(let k=0;k*(1/60)<dur;k++)grid.push(k/60);
+  const cur=u*dur,interp=tg=>{let i=0;while(i<ts.length-2&&ts[i+1]<tg)i++;const a2=ts[i],b2=ts[i+1],w=(tg-a2)/(b2-a2);return lerp(f(a2),f(b2),clamp(w,0,1))};
+  let s=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#12171e" stroke="#2a3140"/>`;
+  let d='';ts.forEach((tk,i)=>{if(tk<=cur)d+=(d?'L':'M')+X(tk)+' '+Y(f(tk))});s+=`<path d="${d}" fill="none" stroke="#64748b" stroke-width="1"/>`;
+  ts.forEach(tk=>{if(tk<=cur)s+=`<circle cx="${X(tk)}" cy="${Y(f(tk))}" r="3.5" fill="#94a3b8"/>`});
+  grid.forEach(tg=>{if(tg<=cur&&tg<=ts[ts.length-2])s+=`<line x1="${X(tg)}" x2="${X(tg)}" y1="${y0+H}" y2="${y0+H+10}" stroke="${COL.nn}"/><circle cx="${X(tg)}" cy="${Y(interp(tg))}" r="3.5" fill="${COL.nn}"/><line x1="${X(tg)}" x2="${X(tg)}" y1="${Y(interp(tg))}" y2="${y0+H}" stroke="${COL.nn}" stroke-opacity=".25"/>`});
+  s+=`<line x1="${X(cur)}" x2="${X(cur)}" y1="${y0}" y2="${y0+H}" stroke="#fff"/>`;
+  s+=`<circle cx="${x0}" cy="${y0+H+34}" r="4" fill="#94a3b8"/>`+T(x0+10,y0+H+38,'vzorky pásky (~50 Hz, nerovnomerné, v dávkach)','sm')+`<circle cx="${x0+360}" cy="${y0+H+34}" r="4" fill="${COL.nn}"/>`+T(x0+370,y0+H+38,'mriežka 60 Hz (lineárna interpolácia) – to dostane model','sm');
+  s+=T(x0,y0+H+60,'čas → (0,5 s)','dim sm');
+  st.innerHTML=svg(900,y0+H+72,s);
+});
+
+/* ------------------------------------------------ live path (13b) */
+(function(){
+  let dec='hmm';
+  const A=mkAnim('lp',12,(u,t,st)=>{
+    const bw=190,bh=70;
+    const N=[
+     ['Páska (Myo)','~50 Hz, 8 kanálov','akvizičné vlákno → ring buffer',15,24,'#334155'],
+     ['Rolling okno','posledných 0,7 s','každých 150 ms (controller.tick)',245,24,'#334155'],
+     ['Resample 60 Hz','pravidelná mriežka','42 vzoriek (V4W) / 60 (V3, V4)',475,24,'#334155'],
+     ['Kalibrácia','affine, škála 600','pokoj + referencia osoby',705,24,'#334155'],
+     ['GRU (NN)','pozornosť + softmax','8 pravdepodobností',15,200,COL.nn],
+     ['DEKODÉR','','',245,170,'#60a5fa'],
+     ['Brána','istota ≥ 0,5 · 2× · 0,15 s','cooldown 0,6 s',475,200,'#334155'],
+     ['Robot','krok ramena','simulácia vždy, robot ak je pripojený',705,200,'#34d399']];
+    const path=[[110,59],[340,59],[570,59],[800,59],[800,130],[110,130],[110,235],[340,235],[570,235],[800,235]];
+    // path points mapping per stage: 0..7 nodes
+    const stop=[[110,59],[340,59],[570,59],[800,59],[110,235],[340,205],[570,235],[800,235]];
+    const act=Math.min(7,Math.floor(u*8)),fr=u*8-act;
+    let s=`<defs><marker id="lpa" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6z" fill="#64748b"/></marker></defs>`;
+    [[205,59,245,59],[435,59,475,59],[665,59,705,59],[300,235,0,0]].slice(0,3).forEach(l=>s+=`<path d="M${l[0]} ${l[1]} L${l[2]} ${l[3]}" stroke="#64748b" stroke-width="1.6" marker-end="url(#lpa)"/>`);
+    s+=`<path d="M800 94 L800 135 L110 135 L110 200" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#lpa)"/><path d="M205 235 L245 235" stroke="#64748b" stroke-width="1.6" marker-end="url(#lpa)"/><path d="M435 235 L475 235" stroke="#64748b" stroke-width="1.6" marker-end="url(#lpa)"/><path d="M665 235 L705 235" stroke="#64748b" stroke-width="1.6" marker-end="url(#lpa)"/>`;
+    N.forEach((n,i)=>{if(i===5)return;const on=i===act;s+=`<rect x="${n[3]}" y="${n[4]}" width="${bw}" height="${bh}" rx="9" fill="${on?'#1f3a66':'#1a2230'}" stroke="${on?n[5]==='#334155'?'#60a5fa':n[5]:(i<act?'#22c55e':n[5])}" stroke-width="${on?3:1.6}"/>`+T(n[3]+10,n[4]+22,n[0],'bd')+T(n[3]+10,n[4]+40,n[1],'sm')+T(n[3]+10,n[4]+57,n[2],'dim sm','start','style="font-size:10px"')});
+    // decoder fork
+    const dx=245,on5=act===5;
+    s+=`<rect x="${dx-6}" y="${160}" width="${bw+12}" height="${150}" rx="10" fill="none" stroke="${on5?'#60a5fa':'#334155'}" stroke-dasharray="5 4"/>`+T(dx+bw/2,176,'DEKODÉR (tlačidlo v aplikácii)','bd sm','middle');
+    [['hmm','HMM StickyDecoder','presvedčenie cez viac okien',186],['legacy','LEGACY','kĺzavý priemer 5 (~0,75 s oneskorenie)',250]].forEach(([k,a,b,y])=>{const sel=dec===k;s+=`<rect x="${dx}" y="${y}" width="${bw}" height="52" rx="8" fill="${sel?(on5?'#1f3a66':'#16301f'):'#141a24'}" stroke="${sel?'#22c55e':'#334155'}" stroke-width="${sel?2.5:1}" opacity="${sel?1:.55}"/>`+T(dx+10,y+21,(sel?'● ':'○ ')+a,'bd sm')+T(dx+10,y+40,b,'dim sm','start','style="font-size:10px"')});
+    s+=`<path d="M205 235 L${dx} ${dec==='hmm'?212:276}" stroke="#64748b" stroke-width="1.4" fill="none"/>`;
+    s+=`<path d="M${dx+bw} ${dec==='hmm'?212:276} L475 235" stroke="#64748b" stroke-width="1.4" fill="none"/>`;
+    const caps=['Páska posiela EMG ~50 Hz do ring bufferu; sériový port používa len akvizičné vlákno.','Každých 150 ms sa vezme posledných 0,7 s signálu.','Okno sa preškáluje na pravidelnú mriežku 60 Hz (42 vzoriek pre V4W).','Kalibrácia osoby: odpočet pokoja a delenie referenciou (affine).','GRU spracuje okno a vráti surové pravdepodobnosti 8 gest.',dec==='hmm'?'HMM zhromažďuje dôkaz cez okná; jedno zlé okno ho nezvráti.':'LEGACY: priemer posledných 5 odpovedí – jednoduchý, ale pomalší (~0,75 s).','Brána: istota, počet po sebe a čas; potom akcia a cooldown.','Robot vykoná krok (v režime TARGET auto sa simulácia hýba vždy).'];
+    const dest=stop.map(p=>p);let a=dest[act],b=dest[Math.min(7,act+1)];
+    s+=`<circle cx="${lerp(a[0],b[0],fr)}" cy="${lerp(a[1],b[1],fr)}" r="7" fill="#fbbf24"/>`;
+    const cap='▶ '+caps[act];s+=T(15,326,cap.length>135?cap.slice(0,cap.lastIndexOf(' ',135)):cap,'sm','start','style="fill:#fbbf24"')+(cap.length>135?T(15,342,cap.slice(cap.lastIndexOf(' ',135)).trim(),'sm','start','style="fill:#fbbf24"'):'');
+    st.innerHTML=svg(900,352,s);
+  });
+  $$('#lp .ctl button').forEach(b=>b.onclick=()=>{$$('#lp .ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');dec=b.dataset.d;A.draw()});
+})();
+
+/* ------------------------------------------------ evidence (14) */
+mkAnim('ev',5,(u,t,st)=>{
+  const f=ease(clamp((u-.1)/.6,0,1));let s='';
+  const G=[['Latencia (s)',1.58,.89,1.8,2,'simulácia','#06b6d4'],['Zlé gesto zobrazené (s/gesto)',.26,.01,.3,2,'simulácia','#06b6d4'],['Zásah (%)',83,94,100,0,'simulácia','#06b6d4'],['Kalibrácia V1 → V2 (%, k = 3)',75.9,83.4,100,1,'benchmark','#a855f7']];
+  G.forEach((g,i)=>{const y=14+i*62,fm=v=>sk(v,g[4]);
+    s+=T(8,y+12,g[0],'bd sm')+`<rect x="300" y="${y-2}" width="76" height="17" rx="8" fill="${g[6]}" opacity=".35"/>`+T(338,y+11,g[5],'sm','middle')
+      +`<rect x="8" y="${y+20}" width="${g[1]/g[3]*400*f}" height="14" fill="#ef4444" opacity=".85"/>`+T(14+g[1]/g[3]*400*f,y+31,'pred '+fm(g[1]),'sm')
+      +`<rect x="8" y="${y+38}" width="${g[2]/g[3]*400*f}" height="14" fill="#22c55e"/>`+T(14+g[2]/g[3]*400*f,y+49,'po '+fm(g[2]),'sm')});
+  // pure GRU per person
+  const px=560,pr=[['Barbora',39],['Betka',84],['Bruno',69],['Dano',76],['Miso',70]];
+  s+=T(px,26,'Čisté GRU (zoo CV): presnosť okien po osobách (%)','bd sm')+`<rect x="${px}" y="34" width="68" height="17" rx="8" fill="#f59e0b" opacity=".35"/>`+T(px+34,47,'zoo CV','sm','middle');
+  pr.forEach(([n,v],i)=>{const y=62+i*28;s+=T(px,y+14,n,'sm')+`<rect x="${px+62}" y="${y}" width="200" height="18" fill="#12171e" stroke="#2a3140"/><rect x="${px+62}" y="${y}" width="${v/100*200*f}" height="18" fill="${COL.nn}"/>`+T(px+268,y+14,f>.95?v+' %':'','sm')});
+  s+=`<line x1="${px+62+.677*200}" x2="${px+62+.677*200}" y1="58" y2="206" stroke="#fff" stroke-dasharray="4 3"/>`+T(px+62+.677*200,208,'priemer 67,7 % (±15)','sm','middle');
+  // unmeasured
+  const uy=290;s+=T(8,uy-6,'Nezmerané (čiarkovaný prázdny rámik = žiadne číslo):','bd sm');
+  [['V4: menej zámen UP/WAVE_RIGHT a OPEN/DOWN?'],['V4W: vplyv opravy okna na presnosť?'],['živý test na hardvéri (žiadna verzia)']].forEach((r,i)=>{const x=8+i*296;s+=`<rect x="${x}" y="${uy+4}" width="282" height="46" rx="8" fill="none" stroke="#7b8798" stroke-dasharray="6 4" opacity="${.4+.6*f}"/>`+T(x+141,uy+24,r[0],'sm','middle')+T(x+141,uy+40,'nezmerané','dim sm','middle')});
+  st.innerHTML=svg(900,352,s);
+});
+
+</script>
+</body></html>

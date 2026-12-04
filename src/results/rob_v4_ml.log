@@ -1,0 +1,14 @@
+12:19:55 ROB_CONTROL_V4: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+12:19:55 45 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:05, 11-25T21:29, 12-03T23:13, 12-04T00:30, 12-04T01:13, 12-04T12:02
+12:19:55 held out (never trained on): -
+[warn] could not load C:\Users\danie\OneDrive\Počítač\EMG\src\datasets\Dano\adaptation_signal.npz: 'emg is not a file in the archive'
+12:19:56 stream windows: 17325 {'DOWN': 1327, 'FIST': 1419, 'OPEN': 1760, 'REST': 7284, 'THUMB_UP': 1332, 'UP': 1218, 'WAVE_LEFT': 1325, 'WAVE_RIGHT': 1660}
+12:23:33 ML windows 151593, labels {'DOWN': 17251, 'FIST': 9603, 'OPEN': 12284, 'REST': 68160, 'THUMB_UP': 10092, 'UP': 15834, 'WAVE_LEFT': 6449, 'WAVE_RIGHT': 11920}, recordings 316, calibration affine
+12:23:33 who recorded what: {'DOWN': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'UP': ['Dano'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+12:23:33 [ROB_CONTROL_V4-ml-rf-500-leaf3] fitting ...
+12:26:38 [ROB_CONTROL_V4-ml-rf-500-leaf3] saved (3m05s)
+12:26:38 [ROB_CONTROL_V4-ml-rf-500] fitting ...
+12:29:50 [ROB_CONTROL_V4-ml-rf-500] saved (3m11s)
+12:29:50 [ROB_CONTROL_V4-ml-et-500-leaf3] fitting ...
+12:30:52 [ROB_CONTROL_V4-ml-et-500-leaf3] saved (1m02s)
+12:30:52 done

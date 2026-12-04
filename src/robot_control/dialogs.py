@@ -6,10 +6,10 @@ import os
 import numpy as np
 from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QHBoxLayout, QHeaderView, QLabel, QListWidget,
-                               QListWidgetItem, QPushButton, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout)
+                               QListWidgetItem, QProgressBar, QPushButton, QSpinBox,
+                               QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 BG, PANEL, TEXT, MUTED = "#14171c", "#1c2027", "#e6e9ee", "#8b94a3"
 STYLE = (f"QDialog,QWidget{{background:{BG};color:{TEXT};}}"
@@ -86,6 +86,31 @@ class CalibDialog(QDialog):
         self.alert.setStyleSheet("background:#7f1d1d;color:#fff;font-size:15px;"
                                  "font-weight:bold;padding:8px;")
         self.alert.hide()
+        # V1 / V2 chooser (only while no take has been made: a new plan throws the takes away)
+        vrow = QHBoxLayout()
+        self.ver = QComboBox()
+        self.ver.addItem("V1  quick sweep - one hold per gesture", 1)
+        self.ver.addItem("V2  supervised - several holds per gesture, optimised for the models", 2)
+        self.ver.setCurrentIndex(1 if ctl.calib.version == 2 else 0)
+        self.ver.setToolTip("V1: as before. V2: every gesture REPS times, then ~20-35 s of "
+                            "optimisation against the classifier in use (checked on held-out "
+                            "holds; V1's numbers are saved instead if V2 is not better).")
+        self.ver.setMinimumHeight(40)
+        self.ver.setStyleSheet("QComboBox{background:#1d4ed8;color:#fff;font-size:15px;font-weight:bold;"
+                               "border:2px solid #60a5fa;border-radius:6px;padding:4px 10px;}"
+                               "QComboBox QAbstractItemView{background:#1c2027;color:#e6e9ee;"
+                               "selection-background-color:#1d4ed8;}")
+        vrow.addWidget(QLabel("CALIBRATION VERSION:"))
+        self.reps = QSpinBox(); self.reps.setRange(2, 8); self.reps.setValue(ctl.calib.reps)
+        self.reps.setPrefix("repeats: "); self.reps.setToolTip("holds per gesture (V2)")
+        self.ver.currentIndexChanged.connect(self._configure)
+        self.reps.valueChanged.connect(self._configure)
+        vrow.addWidget(self.ver, 1); vrow.addWidget(self.reps)
+        self.opt_bar = QProgressBar(); self.opt_bar.setRange(0, 100); self.opt_bar.hide()
+        self.opt_bar.setStyleSheet("QProgressBar{background:#1f242c;border:0;height:14px;}"
+                                   "QProgressBar::chunk{background:#3b82f6;}")
+        lay.addLayout(vrow)
+        lay.addWidget(self.opt_bar)
         for w in (self.title, self.alert, self.sub, self.big, self.bars,
                   QLabel("takes (double-click one to redo it):"), self.steps, self.msg):
             lay.addWidget(w)
@@ -99,6 +124,10 @@ class CalibDialog(QDialog):
         lay.addLayout(row)
         self.timer = QTimer(self); self.timer.timeout.connect(self.refresh)
         self.timer.start(60)
+
+    def _configure(self, *_a):
+        c = self.ctl.calib
+        c.configure(version=self.ver.currentData(), reps=self.reps.value())
 
     def _goto(self, item):
         self.ctl.calib.goto(item.data(Qt.UserRole))
@@ -122,7 +151,7 @@ class CalibDialog(QDialog):
         text = c.alert
         self.alert.setText(("⚠  " + text) if text else "")
         self.alert.setVisible(bool(text))
-        if not c.active:
+        if not c.active and c.state != "optimize":
             if c.result:
                 self.msg.setText(c.result)
                 self.msg.setStyleSheet(f"color:{'#22c55e' if c.result_ok else '#ef4444'};font-size:14px;")
@@ -133,11 +162,18 @@ class CalibDialog(QDialog):
             return
         st = c.state
         lab = c.label or "-"
+        key = c.key or "-"
+        busy = st in ("prepare", "capture", "optimize")
+        self.ver.setEnabled(not busy and not c.takes)
+        self.reps.setEnabled(not busy and not c.takes and c.version == 2)
+        self.reps.setVisible(c.version == 2)
+        self.opt_bar.setVisible(st == "optimize")
+        self.opt_bar.setValue(int(100 * c.progress))
         self.b_cancel.setText("CANCEL")
         self.title.setText(c.instruction())
         n = len(c.steps)
-        self.sub.setText(f"take {min(c.i + 1, n)} of {n}   |   "
-                         f"each take lasts {c.seconds_for(lab):.1f} s   |   "
+        self.sub.setText(f"{'V2' if c.version == 2 else 'V1'}   |   take {min(c.i + 1, n)} of {n}   |   "
+                         f"each take lasts {c.seconds_for(key):.1f} s   |   "
                          f"rest limit {c.rest_limit:.0f} counts")
         limit = c.rest_limit if lab == "REST" and st != "finish" else None
         self.bars.set(c.live, limit)
@@ -153,8 +189,12 @@ class CalibDialog(QDialog):
             self.big.setText(f"get ready ... {c.seconds_left:.1f} s   " + peak)
         elif st == "capture":
             self.big.setText(f"HOLD   {c.seconds_left:.1f} s   " + peak)
+        elif st == "optimize":
+            self.big.setText(f"optimising ... {int(100 * c.progress)} %   (about "
+                             f"{getattr(c.cfg, 'CALIBRATION_V2_SECONDS', 20):.0f}-35 s: levels from every hold, "
+                             "checked against the classifier on held-out holds)")
         elif st == "review":
-            t = c.takes.get(lab, {})
+            t = c.takes.get(key, {})
             self.big.setText(("OK  " if t.get("ok") and not t.get("warn") else
                               "WARNING  " if t.get("ok") else "TOO WEAK  ")
                              + t.get("note", ""))
@@ -163,6 +203,7 @@ class CalibDialog(QDialog):
         self.b_take.setText("RETAKE" if st == "review" else "TAKE")
         self.b_take.setEnabled(st in ("idle", "review"))
         self.b_next.setEnabled(st == "review")
+        self.b_save.setText("SAVE + OPTIMISE" if c.version == 2 else "SAVE CALIBRATION")
         self.b_save.setEnabled("REST" in c.takes and st in ("idle", "review", "finish"))
         self.msg.setText(c.result if c.result and not c.active else "")
         # steps list

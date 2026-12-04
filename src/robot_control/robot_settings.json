@@ -15,9 +15,9 @@
   "[\"JOINT_LIMITS\", [\"j3\", 0]]": -10.0,
   "[\"JOINT_LIMITS\", [\"j3\", 1]]": 88.0,
   "[\"JOINT_LIMITS\", [\"j3_minus_j2\", 0]]": -43.0,
-  "[\"MIN_CONFIDENCE\", null]": 0.65,
-  "[\"STABLE_PREDICTIONS\", null]": 3,
-  "[\"CONFIRM_S\", null]": 0.3,
+  "[\"MIN_CONFIDENCE\", null]": 0.5,
+  "[\"STABLE_PREDICTIONS\", null]": 2,
+  "[\"CONFIRM_S\", null]": 0.15,
   "[\"COOLDOWN_S\", null]": 0.6,
   "[\"SAME_GESTURE_WAIT_S\", null]": 1.2,
   "[\"REPEAT_S\", null]": 1.2

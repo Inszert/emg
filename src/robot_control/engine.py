@@ -88,13 +88,16 @@ class Result:
     answered: bool = True
     family: str = "ml"
     t: float = field(default_factory=time.time)
+    raw_probabilities: Optional[List[float]] = None    # this window alone (before smoothing)
 
 
 def _result(p, family):
     return Result(label=str(p.label), confidence=float(p.confidence),
                   probabilities=[float(x) for x in p.probabilities],
                   labels=list(p.labels), answered=bool(getattr(p, "answered", True)),
-                  family=family)
+                  family=family,
+                  raw_probabilities=[float(x) for x in
+                                     (getattr(p, "raw_probabilities", None) or p.probabilities)])
 
 
 # -----------------------------------------------------------------------------
@@ -482,3 +485,65 @@ class Gate:
 
     def cooldown_left(self, now):
         return max(0.0, self.cool_until - now)
+
+
+# -----------------------------------------------------------------------------
+#  Decoder: sticky HMM forward filter over the per-window probabilities
+# -----------------------------------------------------------------------------
+class StickyDecoder:
+    """
+    Replaces "average the last 5 answers" (+ the gate counting 3 more answers).
+
+    The state is the gesture being performed. Each new window's probability vector is
+    the likelihood; the transition matrix says a gesture tends to continue (STAY), may
+    drop to REST quickly (TO_REST) and only rarely jumps straight to another gesture
+    (EPS). So
+
+      * evidence accumulates across windows (no single window can flip the answer) --
+        a transition window that "looks like" a wrong gesture for one or two steps is
+        outvoted instead of shown;
+      * there is no fixed 0.75 s averaging lag: a clear new gesture takes over as soon as
+        its likelihood beats the (small) prior of switching;
+      * leaving a gesture for REST is cheap, so the robot stops repeating promptly.
+
+    Measured on held-out recordings (tools/live_sim*.py, doc/ROBOT_CONTROL_V3_REPORT).
+    """
+
+    def __init__(self, rc):
+        self.rc = rc
+        self.labels = None
+        self.b = None
+        self.Tm = None
+
+    def reset(self):
+        self.b = None
+
+    def _build(self, labels):
+        rc = self.rc
+        k = len(labels)
+        stay = float(getattr(rc, "HMM_STAY", 0.95))
+        to_rest = float(getattr(rc, "HMM_TO_REST", 0.25))
+        eps = float(getattr(rc, "HMM_SWITCH", 0.01))
+        rest_stay = float(getattr(rc, "HMM_REST_STAY", 0.93))
+        r = labels.index("REST") if "REST" in labels else None
+        Tm = np.zeros((k, k))
+        for i in range(k):
+            if i == r or r is None:
+                Tm[i, :] = (1 - rest_stay) / max(1, k - 1)
+                Tm[i, i] = rest_stay
+            else:
+                Tm[i, :] = eps
+                Tm[i, i] = stay
+                Tm[i, r] = to_rest
+                Tm[i] /= Tm[i].sum()
+        self.labels, self.Tm = list(labels), Tm
+        self.b = np.full(k, 1.0 / k)
+
+    def step(self, probs, labels):
+        """-> posterior over `labels` (np.array)."""
+        if self.labels != list(labels) or self.b is None or len(self.b) != len(probs):
+            self._build(labels)
+        p = np.clip(np.asarray(probs, dtype=float), 1e-3, None)
+        b = (self.Tm.T @ self.b) * p
+        self.b = b / b.sum()
+        return self.b

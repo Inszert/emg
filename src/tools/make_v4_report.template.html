@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot control V4 – interná dokumentácia (mimo článku)</title>
+<style>
+:root{--bg:#0e1217;--p:#171c24;--p2:#1e2530;--t:#e6e9ee;--m:#97a1b1;--ml:#3b82f6;--nn:#f59e0b;--g:#22c55e;--r:#ef4444;--pu:#a855f7;--line:#2a3140}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--t);font:15px/1.6 system-ui,Segoe UI,Roboto,sans-serif;max-width:1180px;margin:0 auto;padding:18px 22px 60px}
+h1{font-size:30px;margin:10px 0 6px}
+h2{font-size:23px;margin:52px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 6px;color:#cdd5e2}
+h4{margin:14px 0 4px;color:var(--m);font-size:14px}
+p{margin:8px 0}
+code{background:#242c3a;padding:1px 5px;border-radius:4px;font-size:13px}
+.ban{background:linear-gradient(90deg,#b91c1c,#ea580c);color:#fff;font-weight:900;font-size:22px;line-height:1.35;text-transform:uppercase;text-align:center;padding:18px 22px;border-radius:12px;border:3px solid #fecaca;margin:12px 0 20px;letter-spacing:.3px;box-shadow:0 0 0 4px rgba(239,68,68,.25)}
+.card{background:var(--p);border-radius:12px;padding:16px 20px;margin:14px 0;border:1px solid var(--line)}
+.note{color:var(--m);font-size:13px}
+.warn{background:#2a1d12;border:1px solid #7c4a12;border-left:5px solid var(--nn);border-radius:8px;padding:10px 14px;margin:12px 0}
+.bad{background:#2a1416;border:1px solid #7f1d1d;border-left:5px solid var(--r);border-radius:8px;padding:10px 14px;margin:12px 0}
+.ok{background:#12261b;border:1px solid #14532d;border-left:5px solid var(--g);border-radius:8px;padding:10px 14px;margin:12px 0}
+.kpi{display:flex;gap:14px;flex-wrap:wrap}.kpi>div{background:var(--p);padding:12px 18px;border-radius:12px;flex:1;min-width:200px;border:1px solid var(--line)}
+.kpi big{display:block;font-size:28px;color:var(--g);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--m);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.pos{color:var(--g)}.neg{color:var(--r)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}nav a{background:var(--p2);color:#cfd8e6;text-decoration:none;padding:4px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line)}nav a:hover{background:#2b3547}
+.anim{background:var(--p);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:14px 0}
+.anim .ttl{font-weight:700;font-size:14px;color:#dbe3f0;margin:0 0 4px}
+.tb{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tb button,.ctl button,.ctl select{background:#2b3547;color:var(--t);border:1px solid #3a465c;border-radius:6px;padding:4px 12px;font-size:13px;cursor:pointer}
+.tb button:hover,.ctl button:hover{background:#38455c}
+.ctl button.on{background:var(--ml);border-color:var(--ml);color:#fff}
+.tb input[type=range]{flex:1;min-width:140px;accent-color:var(--ml)}
+.tb .tt{color:var(--m);font-size:12px;min-width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 6px}
+.stage svg{width:100%;height:auto;display:block}
+svg text{fill:#dfe6f2;font-size:12.5px;font-family:system-ui,Segoe UI,sans-serif}
+svg .dim{fill:#97a1b1}svg .sm{font-size:11px}svg .bd{font-weight:700}
+.row{display:flex;align-items:center;gap:10px;margin:5px 0}.row .lab{width:330px;font-size:13px;color:var(--m)}
+.row .bar{flex:1;background:#232a35;border-radius:4px;height:17px;overflow:hidden}.row .bar i{display:block;height:100%;width:0;transition:width 1.1s cubic-bezier(.2,.7,.2,1)}
+.row b{width:76px;text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.tag.ml{background:#1e3a6e;color:#bcd4ff}.tag.nn{background:#5a3a07;color:#ffe0a8}.tag.new{background:#14532d;color:#bbf7d0}.tag.old{background:#4b1d1d;color:#fecaca}
+.cutimg{width:100%;border-radius:8px;margin:4px 0 12px;border:1px solid var(--line)}
+footer{margin-top:50px}
+@media (prefers-reduced-motion:reduce){.row .bar i{transition:none}}
+</style></head><body>
+
+<h1>Robot control V4 – čo sme zmenili oproti prvej verzii a prečo je to lepšie</h1>
+<div class="ban">Tento dokument nie je súčasťou článku. Je to mimo článku – interná dokumentácia Robot control V4.</div>
+<p class="note">Generované skriptom <code>tools/make_v4_report.py</code> (šablóna <code>tools/make_v4_report.template.html</code>) z uložených výsledkov v <code>results/</code>, <code>models/zoo/*/meta.json</code>, <code>datasets/Dano/calibration_v2_report.json</code> a z kódu (<code>training/nn_arch.py</code> – počty parametrov sú napočítané z reálnych modulov). Čo nie je zmerané, je označené „nezmerané“. Animácie: tlačidlá Play / Pause / Restart, posuvník; spúšťajú sa pri vstupe do zobrazenia; pri <code>prefers-reduced-motion</code> sa zobrazí konečný stav.</p>
+<nav>
+<a href="#s1">1 Pred → po</a><a href="#sg">Slovníček HMM/brána</a><a href="#s2">2 Latencia</a><a href="#s3">3 Fantómy</a><a href="#s4">4 Kalibrácia V2</a><a href="#s5">5 Rozpoznávanie</a><a href="#s6">6 Tréning V1→V4</a><a href="#s7">7 Sieť po vrstvách</a><a href="#s8">8 Živá cesta</a><a href="#s9">9 Čo je overené</a>
+</nav>
+
+<!-- ======================================================================= 1 -->
+<h2 id="s1">1 · Zhrnutie „pred → po“</h2>
+<div class="kpi">
+<div>latencia (medián)<big id="k_lat"></big><span class="note">štart gesta → akcia robota</span></div>
+<div>zlé gesto na obrazovke<big id="k_wr"></big><span class="note">s na gesto (simulácia)</span></div>
+<div>zásah gesta<big id="k_hit"></big><span class="note">54 udalostí, 4 ľudia, simulácia</span></div>
+<div>kalibrácia V2<big id="k_cal"></big><span class="note">presnosť okien, 3 držania, 5 ľudí (bench)</span></div>
+</div>
+<div class="warn"><b>Poctivý rámec:</b> všetky čísla v tomto dokumente sú z <b>offline</b> simulácie a benchmarku. Žiadna zmena (V3/V4 modely, HMM dekodér, kalibrácia V2) nebola zatiaľ overená na živom zariadení s robotom. Detaily v sekcii 9.</div>
+
+<table>
+<tr><th>Oblasť</th><th>Pred (V1/V2: GRU + pôvodná kalibrácia V1)</th><th>Po (V4)</th><th>Dôkaz</th></tr>
+<tr><td>Tréningové okná</td><td>iba čisté držania gesta (bez prechodov)</td><td>zlepené prúdy REST + klip + REST, okná aj cez prechody, label podľa podielu gesta θ = 0,5</td><td>sekcia 2, 6</td></tr>
+<tr><td>Okno ML</td><td>1,0 s</td><td>0,7 s (<code>--window 0.7</code>)</td><td>meta.json V3/V4</td></tr>
+<tr><td>Dekodér odpovede</td><td>kĺzavý priemer 5 odpovedí + brána 0,65 / 3 / 0,3 s</td><td>HMM StickyDecoder + brána 0,5 / 2 / 0,15 s (rýchly profil 0,5 / 1 / 0,0)</td><td>tabuľka nižšie</td></tr>
+<tr><td>Kalibrácia</td><td>V1: jedno držanie na gesto, max z p95</td><td>V2 (voliteľná): 3–5 držaní na gesto, celý časový priebeh, optimalizácia voči nasadenému modelu, brána s fallbackom na V1</td><td>sekcia 4</td></tr>
+<tr><td>Tréning na kalibráciách</td><td>1 kalibračná škála / malý počet</td><td>okná sa opakujú pod 12 reálnymi Danovými kalibráciami (<code>--multi-calib 12</code>)</td><td>sekcia 6</td></tr>
+<tr><td>Dáta gest</td><td>Dano: UP/DOWN po 39 nahrávok vs 6–8 pre ostatné</td><td>automaticky vystrihnutých 70 klipov z voľných nahrávok (FIST 17, OPEN 16, THUMB_UP 15, WAVE_RIGHT 22)</td><td>sekcia 5</td></tr>
+<tr><td>Sieť (GRU)</td><td colspan="2">architektúra sa <b>nezmenila</b>: GRU, skrytých 32, 4 585 parametrov vo V1 aj V4 (meta.json); zmenili sa dáta, kalibrácia a dekodér</td><td>sekcia 7</td></tr>
+</table>
+
+<div class="anim" id="a1"><div class="ttl">Animácia 1 – Odozva v reálnom čase: štart gesta → akcia robota (mediány z simulácie)</div><div class="stage"></div>
+<div class="note">Posuvná čiara je skutočný čas od štartu gesta. Čísla sú mediány z <code>results/live_sim_grid.log</code> a <code>live_sim_decoders2.log</code>. Červené pruhy dole: koľko sekúnd na gesto bolo zobrazené zlé gesto.</div></div>
+
+<h3>Simulácia 54 held-out udalostí (4 ľudia) – všetky riadky</h3>
+<div id="simtab"></div>
+<p class="note">Poznámka: V3 report uvádzal pre riadok „+ prechodové okná“ zlé zobrazenie 0,0 s; log <code>live_sim_grid.log</code> (MA5, W0.7 +transitions th0.5) dáva 0,081 s. Tu je hodnota z logu.</p>
+
+<!-- ======================================================================= slovnicek -->
+<h2 id="sg">Slovníček: čo je HMM, „sticky“ a brána</h2>
+<p class="note">Tieto tri pojmy sa v reporte opakujú. Tu sú vysvetlené jednoducho a s pokusom, ktorý si môžeš po krokoch prejsť.</p>
+<div class="cols">
+<div class="card"><h4>Čo je HMM (skrytý Markovov model)</h4>
+<p>Model gesta pozerá na jedno krátke okno signálu a povie „vyzerá to na 70 % UP, 20 % REST…“. Jedno okno sa však môže mýliť, najmä pri prechode z pokoja na gesto. <b>HMM nerozhoduje podľa jedného okna, ale podľa celej doterajšej histórie.</b></p>
+<p>Drží si „presvedčenie“, aké gesto sa práve robí (pravdepodobnosť pre každé gesto). S každým novým oknom ho aktualizuje: najprv zváži, ako sa gestá zvyčajne menia (tabuľka prechodov), potom vynásobí tým, čo hovorí nové okno. Takto sa dôkaz hromadí a jedno zlé okno ho nezvráti.</p></div>
+<div class="card"><h4>Čo znamená „sticky“ (lepkavý)</h4>
+<p>Tabuľka prechodov je nastavená tak, aby sa stav <b>držal</b>. V kóde (<code>robot_config.py</code>, <code>engine.StickyDecoder</code>):</p>
+<ul>
+<li>gesto pokračuje: <b>0,95</b> (<code>HMM_STAY</code>)</li>
+<li>gesto → REST: <b>0,25</b> (<code>HMM_TO_REST</code>), lacné, aby sa robot rýchlo zastavil</li>
+<li>gesto → iné gesto priamo: <b>0,01</b> (<code>HMM_SWITCH</code>), drahé, aby nevznikali fantómy</li>
+<li>REST pokračuje: <b>0,93</b> (<code>HMM_REST_STAY</code>)</li>
+</ul>
+<p>Preto „lepkavý“: rýchlo sa vráti do pokoja, ale nerád preskočí z jedného gesta na druhé. Fantóm (napr. UP na dve okná pred WAVE_RIGHT) sa tak prehlasuje, namiesto aby sa zobrazil.</p></div>
+<div class="card"><h4>Čo je brána (Gate)</h4>
+<p>HMM povie, aké gesto je teraz najpravdepodobnejšie. Brána rozhodne, <b>či sa podľa toho robot naozaj pohne</b>. Gesto sa počíta, až keď:</p>
+<ul>
+<li>istota je aspoň <b>0,5</b> (<code>MIN_CONFIDENCE</code>), inak sa berie REST,</li>
+<li>to isté gesto vyjde <b>2× po sebe</b> (<code>STABLE_PREDICTIONS</code>),</li>
+<li>a drží sa aspoň <b>0,15 s</b> (<code>CONFIRM_S</code>).</li>
+</ul>
+<p>Potom nasleduje pauza po akcii (cooldown) a prípadné opakovanie, kým gesto držíš. Profil „fast“ je 0,5 / 1 / 0,0: rýchlejší o cca 0,2 s, ale citlivejší na šum.</p></div>
+</div>
+<p><b>Dekodér a brána sú dva rôzne kroky.</b> Dekodér (HMM) čistí odpovede modelu. Brána rozhoduje o akcii. Starý reťazec mal namiesto HMM kĺzavý priemer 5 odpovedí (~0,75 s oneskorenia). V aplikácii ich prepína tlačidlo <b>DECODER: HMM / LEGACY</b>.</p>
+
+<div class="anim" id="gl"><div class="ttl">Pokus – HMM a brána krok za krokom (pokoj → fantóm UP → WAVE_RIGHT → pokoj)</div>
+<div class="ctl"><button id="gl_prev">◀ Späť</button><button id="gl_next">Krok ▶</button><button id="gl_play">▶ Prehrať</button><button id="gl_rst">⟲ Od začiatku</button><span id="gl_info" class="note"></span></div>
+<div id="gl_out" style="overflow-x:auto"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> pravdepodobnosti modelu (stĺpec „model povedal“) sú ručne zvolené, v kroku 5 a 6 model omylom tipuje UP. Prechodová tabuľka, jej hodnoty aj pravidlá brány sú rovnaké ako v kóde. Krok je 0,15 s, ako pri živom behu.</div></div>
+<script>
+(function(){
+const L=['REST','WAVE_RIGHT','UP'];
+const raw=[[.85,.1,.05],[.88,.08,.04],[.86,.09,.05],[.84,.1,.06],[.6,.15,.25],[.3,.2,.5],[.3,.25,.45],[.2,.65,.15],[.1,.8,.1],[.08,.84,.08],[.07,.86,.07],[.1,.82,.08],[.25,.6,.15],[.6,.25,.15],[.8,.12,.08],[.85,.1,.05]];
+const stay=.95,toR=.25,eps=.01,rst=.93,k=3;
+const Tm=[[rst,(1-rst)/2,(1-rst)/2]];
+for(let i=1;i<k;i++){const r=Array(k).fill(eps);r[i]=stay;r[0]=toR;const s=r.reduce((a,b)=>a+b,0);Tm.push(r.map(v=>v/s))}
+const MINC=.5,STAB=2,CONF=.15,DT=.15;
+function run(){
+  let b=Array(k).fill(1/k),rows=[],cur='REST',cnt=0,t0=0,stable='REST',fired=null;
+  const hist=[];
+  raw.forEach((p,n)=>{
+    const now=n*DT;
+    const pr=Array(k).fill(0);for(let j=0;j<k;j++)for(let i=0;i<k;i++)pr[j]+=Tm[i][j]*b[i];
+    const q=p.map(v=>Math.max(v,1e-3));
+    let nb=pr.map((v,j)=>v*q[j]);const s=nb.reduce((a,c)=>a+c,0);b=nb.map(v=>v/s);
+    const bi=b.indexOf(Math.max(...b)),conf=b[bi];
+    const eff=conf>=MINC?L[bi]:'REST';
+    if(eff===cur)cnt++;else{cur=eff;cnt=1;t0=now}
+    let fire='';
+    if(cnt>=STAB&&now-t0>=CONF-1e-9&&eff!==stable){stable=eff;fire=eff!=='REST'?'🔥 '+eff:'zastav'}
+    hist.push(p);const w=hist.slice(-5);const avg=L.map((_,j)=>w.reduce((a,x)=>a+x[j],0)/w.length);
+    const ai=avg.indexOf(Math.max(...avg));
+    rows.push({n,p,b:[...b],hmm:L[bi],conf,legacy:L[ai],lconf:avg[ai],stable,fire,rawl:L[p.indexOf(Math.max(...p))]});
+  });
+  return rows;
+}
+const R=run();let step=0,timer=null;
+const out=document.getElementById('gl_out'),info=document.getElementById('gl_info');
+const pc=v=>Math.round(v*100)+' %';
+function bar(v,c){return '<span style="display:inline-block;width:'+Math.round(v*60)+'px;height:9px;background:'+c+';border-radius:2px;vertical-align:middle"></span> '+pc(v)}
+function draw(){
+  let h='<table><tr><th>krok</th><th>model povedal (surovo)</th><th>HMM presvedčenie (REST / WAVE_RIGHT / UP)</th><th>HMM odpoveď</th><th>starý priemer 5</th><th>brána: stav</th><th>robot</th></tr>';
+  for(let n=0;n<=step;n++){const r=R[n],cl=n===step?' style="background:#1b2740"':'';
+    const bad=(r.rawl!=='REST'&&r.rawl!=='WAVE_RIGHT')?' class="neg"':'';
+    h+='<tr'+cl+'><td>'+(n+1)+'</td><td'+bad+'>'+r.rawl+' '+pc(Math.max(...r.p))+'</td><td>'+r.b.map((v,j)=>bar(v,['#6b7686','#3b82f6','#f59e0b'][j])).join('<br>')+'</td><td>'+r.hmm+' '+pc(r.conf)+'</td><td'+((r.legacy==='UP')?' class="neg"':'')+'>'+r.legacy+' '+pc(r.lconf)+'</td><td>'+r.stable+'</td><td>'+(r.fire||'')+'</td></tr>'}
+  out.innerHTML=h+'</table>';
+  const r=R[step];
+  info.textContent='Krok '+(step+1)+'/'+R.length+(r.rawl==='UP'?' – model tu omylom tipuje UP, HMM ho nezobrazí.':'');
+}
+function stop(){if(timer){clearInterval(timer);timer=null;document.getElementById('gl_play').textContent='▶ Prehrať'}}
+document.getElementById('gl_next').onclick=()=>{stop();if(step<R.length-1)step++;draw()};
+document.getElementById('gl_prev').onclick=()=>{stop();if(step>0)step--;draw()};
+document.getElementById('gl_rst').onclick=()=>{stop();step=0;draw()};
+document.getElementById('gl_play').onclick=function(){
+  if(timer){stop();return}
+  if(step>=R.length-1)step=0;draw();this.textContent='⏸ Pauza';
+  timer=setInterval(()=>{if(step<R.length-1){step++;draw()}else stop()},900)};
+draw();
+})();
+</script>
+
+<!-- ======================================================================= 2 -->
+<h2 id="s2">2 · Problém 1 – latencia pri prepnutí gesta</h2>
+<p>Odpoveď robota bola súčet viacerých oneskorení za sebou: <b>okno 1,0 s</b> (model vidí aj staré aj nové dáta), <b>priemer 5 odpovedí</b> (~0,75 s pri kroku 0,15 s) a <b>brána</b> (3 stabilné odpovede + 0,3 s potvrdenie). Príčina chyby okolo prechodu: okno, ktoré je z polovice pokoj a z polovice gesto, <b>nebolo nikdy v tréningu</b> – tréningové okná boli rezané iba vnútri označeného úseku, takže model na prechodoch odpovedal náhodne (často iným gestom).</p>
+<div class="cols">
+<div class="card"><h4>Oprava (tréning)</h4><ul>
+<li>Nahrávky sa lepia do prúdov <b>REST (1,6 s) + klip + REST</b> (s 0,25 s rampou, ak klip nemá skutočný kontext) – <code>training/rob_streams.py</code>.</li>
+<li>Okná (krok 0,15 s) sa režú cez celý prúd; label podľa podielu gesta v okne: podiel 0 → REST; ≥ θ = 0,5 → gesto; 0 &lt; podiel &lt; θ → REST.</li>
+<li>ML okno 0,7 s; <code>--stream-repeats 2</code> náhodné zlepenia každého človeka.</li></ul></div>
+<div class="card"><h4>Oprava (dekodér + brána)</h4><ul>
+<li><b>HMM StickyDecoder</b> (<code>robot_control/engine.py</code>) namiesto kĺzavého priemeru: stav = prebiehajúce gesto; prechody: zostať 0,95; gesto → REST 0,25; skok gesto → iné gesto 0,01; REST zostáva 0,93.</li>
+<li>Brána „balanced“ 0,5 / 2 / 0,15 s (min. istota / počet stabilných odpovedí / potvrdenie); „fast“ 0,5 / 1 / 0,0.</li></ul></div></div>
+
+<div class="anim" id="a8"><div class="ttl">Animácia 2 – Ako vznikajú tréningové okná cez prechod (zlepený prúd REST + klip + REST, θ = 0,5)</div><div class="stage"></div>
+<div class="note">Dĺžky klipu sú ilustračné (2,6 s); medzera 1,6 s, rampa 0,25 s, okno 0,7 s a krok 0,15 s sú konštanty z kódu.</div></div>
+
+<div class="anim" id="a2"><div class="ttl">Animácia 3 – Starý vs. nový reťazec pri prepnutí z pokoja na gesto WAVE_RIGHT (<span class="tag old">pred</span> vs <span class="tag new">po</span>)</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie:</b> pravdepodobnosti modelu sú syntetické (starý model: okno 1,0 s, na prechodoch náhodná odpoveď; nový: okno 0,7 s, label podľa θ). Dekodér (priemer 5 / HMM so skutočnými konštantami) a brána sú ale verné kódu. Zmerané čísla sú v tabuľke simulácie vyššie.</div></div>
+
+<!-- ======================================================================= 3 -->
+<h2 id="s3">3 · Problém 2 – fantómové špičky iného gesta pred správnym</h2>
+<p>Pri prechode REST → gesto vzniká okno, ktoré je z polovice pokoj a z polovice gesto. Starý model (nevidel prechody) mu často pridelil <b>iné gesto</b> (napr. UP) – na pár okien sa objaví fantóm, ktorý sa po priemere prejaví aj v zobrazenej odpovedi. Oprava: (1) tréning na prechodových oknách s labelom podľa θ, (2) HMM – skok na iné gesto je „drahý“ (0,01), takže jedno-dve zlé okná nič nezmenia. Zmerané v simulácii: zlé gesto zobrazené <b>0,26 s → 0,01 s</b> na gesto.</p>
+<div class="anim" id="a3"><div class="ttl">Animácia 4 – Fantóm: dve zlé okná (UP) pred správnym WAVE_RIGHT</div><div class="stage"></div>
+<div class="note"><b>Ilustrácia, nie meranie</b> (syntetické pravdepodobnosti; dekodér a brána verné kódu). Pri starom reťazci sa na krátko zobrazí UP; HMM ho „prebije“ nahromadeným dôkazom.</div></div>
+
+<!-- ======================================================================= 4 -->
+<h2 id="s4">4 · Kalibrácia V2 – „kalibrácia na steroidoch“</h2>
+<p>Kalibrácia prevádza surové hodnoty (impulzy zariadenia) na <b>spoločnú škálu</b>, aby rovnaká číslica znamenala rovnakú námahu u každého človeka. Pre každý kanál sa sleduje dvojica úrovní: <b>hladina pokoja</b> (medián REST) a <b>referenčná hladina</b> (silné gesto). Výsledok: <code>y = max(0, (x − pokoj) · 600 / (ref − pokoj))</code> (<code>CALIBRATION_TARGET_LEVEL = 600</code>, režim <code>affine</code>).</p>
+
+<div class="anim" id="a4"><div class="ttl">Animácia 5 – Ako sa kalibrácia aplikuje na 8 kanálov (reálne Danove údaje z <code>calibration_v2_report.json</code>)</div>
+<div class="ctl">Gesto: <select id="a4g"></select> <span class="note">Medián držania z 3 nahrávok, 8 kanálov. Ľavý panel: referencia V1, pravý: referencia V2 (stage A, šablóny).</span></div>
+<div class="stage"></div>
+<div class="note">Rozdiel vo referenciách je veľký (napr. kanál CH3: V1 = 651, V2 = 128 impulzov): V1 berie maximum z p95 jedného držania, V2 robustný medián cez všetky držania namapovaný na šablóny z trénovacích dát. Os sa mení podľa kroku (autoscale). Dôležitý je tvar profilu a rozdiel medzi V1 a V2; ani jedna škála nie je „správna“ sama o sebe – rozhoduje, ako s ňou klasifikátor uspeje (bench nižšie).</div></div>
+
+<h3>Čo kalibrácia sleduje</h3>
+<ul>
+<li><b>Hladiny pokoja</b> (8 hodnôt, medián REST, ~5 s) – odčítajú sa.</li>
+<li><b>Referenčné hladiny gest</b> (8 hodnôt) – V1: max cez gestá z 95. percentilu <i>jedného</i> držania; V2: robustná hodnota z <i>ustálenej</i> časti <i>každého</i> držania.</li>
+<li><b>Per-channel zosilnenie</b> (V2 stage B): 8 log-gainov + 1 globálny, ktoré posúvajú <code>(ref − pokoj)</code> každého kanála; clamp 0,5–2×.</li>
+<li>Záznam má <b>rovnaký tvar</b> ako V1 (<code>rest[]</code>, <code>reference[]</code>) + metadáta, takže tréning, <code>LivePredictor</code> aj NN worker fungujú bez zmeny.</li></ul>
+
+<h3>Ako V2 funguje (<code>emg_app/calibration_v2.py</code>)</h3>
+<p>Každé gesto sa spraví 3–5× (<code>CALIBRATION_V2_REPS = 3</code>, držanie 3 s). Používa sa <b>celý časový priebeh</b> (preskočí sa začiatok 0,5 s a koniec 0,3 s – nábeh a uvoľnenie nehovoria nič o úrovni). Optimalizuje sa voči <b>práve používanému</b> klasifikátoru (ML hlasovanie, voliteľne aj NN); výpočet ~20 s (<code>CALIBRATION_V2_SECONDS = 20</code>, 15–35 s je prijateľné). V dialógu je modrý ComboBox <b>CALIBRATION VERSION</b> (V1 / V2).</p>
+
+<div class="anim" id="a5"><div class="ttl">Animácia 6 – Pipeline kalibrácie V2 (stage A → stage B → brána)</div><div class="stage"></div></div>
+
+<div class="anim" id="a6"><div class="ttl">Animácia 7 – Stage B: coordinate descent na log-gainoch (reálny algoritmus, <b>hračková</b> cenová funkcia)</div><div class="stage"></div>
+<div class="note">Kroky 0,30 → 0,15 → 0,07, pokus o ± pre každý z 8 kanálov a globálny gain, prijatie ak cena klesne o > 1e-4, clamp 0,5–2×, penalta λ·Σg², λ = 0,01 – presne ako <code>stage_b()</code>. Cenová funkcia je tu kvadratická hračka (skutočná je záporná log-vierohodnosť klasifikátora, trieda-vyvážená, REST váha 1,5), preto animácia ukazuje <i>správanie</i> algoritmu, nie reálne gainy. Dva cieľové gainy (kanály CH6 a CH8) sú úmyselne mimo clampu – algoritmus sa zastaví na hranici.</div></div>
+
+<h3>V1 vs V2 – čo je inak</h3>
+<table>
+<tr><th></th><th>V1</th><th>V2</th></tr>
+<tr><td>Počet držaní na gesto</td><td>1</td><td>3–5 (predvolene 3)</td></tr>
+<tr><td>Referencia kanála</td><td>max cez gestá z p95 jedného držania</td><td>start = najlepší z {v1, v1_pool, templates} podľa NLL; potom doladenie stage B</td></tr>
+<tr><td>Využitý signál</td><td>peaky</td><td>celý priebeh, ustálená časť</td></tr>
+<tr><td>Cieľ</td><td>žiadny (len škála)</td><td>záporná log-vierohodnosť nasadeného klasifikátora (ML, voliteľne aj NN cez <code>NNWorkerScorer</code>)</td></tr>
+<tr><td>Ochrana pred pretrénovaním</td><td>–</td><td>penalta λ = 0,01, clamp 0,5–2×, leave-one-hold-out brána, fallback na V1 s uvedením dôvodu</td></tr>
+<tr><td>Kompatibilita</td><td>rest[], reference[]</td><td>rovnaký tvar + <code>calibration_version: 2</code>, <code>v1_fallback</code></td></tr>
+</table>
+
+<h3>Prečo je V2 lepšia – benchmark (model trénovaný <u>bez</u> testovanej osoby)</h3>
+<div class="ctl" id="benchtabs">Počet držaní na gesto: <button data-k="1">1</button><button data-k="3" class="on">3</button><button data-k="5">5</button></div>
+<div class="card" id="benchbars"></div>
+<div id="benchpp"></div>
+<div class="bad"><b>Úprimne – Barbora.</b> Je to dlhodobo najťažšia osoba a V2 jej v benchu <b>nepomohla spoľahlivo</b>: pri 3 držaniach V1 57,5 % → V2 55,9 % (± 21,9 pri V2, teda obrovský rozptyl medzi náhodnými výbermi držaní); pri 1 držaní 49,8 % → 70,0 %, ale aj tam s ± 13,8. Pre 5 držaní nie sú pre Barboru a Misa merania (nezmerané). Priemerný zisk V2 teda ťahajú ostatní ľudia (Dano +13,8, Miso +12,7, Betka +6,1, Bruno +6,2 pri k = 3).</div>
+
+<h3>Ablácia návrhu (k = 3, 5 ľudí, 6 náhodných výberov držaní)</h3>
+<div class="card" id="ablbars"></div>
+<p>Nasadený predvolený variant (<code>fit()</code>: viacštartový výber najnižšieho NLL z {v1, v1_pool, templates}, potom stage B s <b>λ = 0,01</b>) zodpovedá riadku <i>best-start lam.01</i>: <b>89,5 %</b> oproti V1 <b>75,9 %</b>. Silnejšia penalta (λ = 0,20) výsledok zhoršuje (85,6 % oproti 88,0 % pri λ = 0,05, najlepší štart), preto je predvolená nízka penalta.</p>
+<div class="warn"><b>Čo ablácia nedokazuje:</b> variant a λ boli vybrané na týchto istých 5 ľuďoch a 3 držaniach, takže 89,5 % je optimistický odhad výberu (selection bias). Riadok „bench“ (83,4 %) je skorší návrh (start A, λ = 0,05), nie nasadený variant. Barbora v ablácii: V1 57,5 % → best-start lam.01 84,0 % (v benchu pritom 55,9 %) – výsledky pre ňu sa menia podľa návrhu aj náhodných výberov, nedá sa na ne spoliehať.</div>
+<div class="note">Reálna Danova správa <code>datasets/Dano/calibration_v2_report.json</code> vznikla bez klasifikátora (<code id="rmeth"></code>): iba stage A, stage B sa nespustila (0 vyhodnotení), vnútrovzorkové skóre nie sú k dispozícii. Brána: <span id="racc"></span>.</div>
+
+<!-- ======================================================================= 5 -->
+<h2 id="s5">5 · Rozpoznávanie – matice zámien a nevyváženosť dát</h2>
+<p>Neurónová sieť zamieňala <b>WAVE_RIGHT ↔ UP</b> (kosínusová podobnosť profilov kanálov <b>0,974</b>) a <b>OPEN ↔ DOWN</b> (<b>0,785</b>). Príčina podľa analýzy: <b>nevyváženosť dát</b> (Dano: UP a DOWN po 39 nahrávok, ostatné gestá 6–8) <b>a takmer rovnaké profily</b> kanálov. UP/DOWN existujú iba od Dana, takže sieť sa ich „učí“ z jedného človeka a veľa príkladov ju ťahá k nim.</p>
+<div class="note">Kosínusové podobnosti 0,974 a 0,785 sú prevzaté zo zadania (analýza matíc zámien); v tomto reporte sa nepočítali znova a pre V3/V4 nemám uloženú maticu zámien (tréning s <code>--no-cv</code>).</div>
+
+<div class="anim" id="a12"><div class="ttl">Animácia 8 – Profily kanálov (medián držania, Dano, surové impulzy, normované na maximum): jedno gesto sa „premení“ na druhé</div>
+<div class="ctl"><button data-p="0" class="on">WAVE_RIGHT ↔ UP</button><button data-p="1">OPEN ↔ DOWN</button></div><div class="stage"></div>
+<div class="note">Normované profily surových mediánov z <code>calibration_v2_report.json</code> (3 držania). Nie sú to kalibrované profily, z ktorých sú kosínusy zo zadania; slúžia na vizuálnu predstavu o tom, prečo sa dve gestá môžu miešať.</div></div>
+
+<h3>Oprava V4 – automatické rezanie voľných nahrávok</h3>
+<p>Namiesto ručného rezania sa voľné nahrávky (60–90 s, gesto 2–3 s, potom uvoľnenie) režú <b>zo signálu</b> (<code>tools/cut_takes.py</code>): kalibrovaná priemerná úroveň cez kanály → vyhladená obálka (0,2 s) → pokoj = 15. percentil, vrch = 97. percentil → <b>hysterézny prah</b> (štart pri <b>HI = 0,35</b>, zostáva nad <b>LO = 0,18</b> z rozsahu pokoj–vrch) → medzery &lt; <b>0,6 s</b> sa zlievajú → ponechajú sa úseky <b>0,8–6 s</b> → každý klip dostane <b>0,4 s</b> skutočného pokoja pred a po (ako majú UP/DOWN), takže tréning vidí skutočné prechody. Surová nahrávka sa nemení (bezpečnostné pravidlo 9). Výsledok: <b>70 klipov</b> – FIST 17, OPEN 16, THUMB_UP 15, WAVE_RIGHT 22.</p>
+
+<div class="anim" id="a7"><div class="ttl">Animácia 9 – Ako rezačka nájde začiatok a koniec gesta (reálna obálka voľnej nahrávky WAVE_RIGHT, Dano, prvých 40 s)</div><div class="stage"></div>
+<div class="note">Konštanty (HI, LO, MERGE, MIN, MAX, PAD) a hranice pokoj/HI/LO sú z <code>cut_takes.py</code> pre celú nahrávku; algoritmus v animácii je jeho 1:1 JavaScript kópia pre výrez 0–40 s. Celá nahrávka (<span id="cutdur"></span> s) dala <span id="cutn"></span> úsekov.</div></div>
+
+<h3>Skutočné grafy rezov (<code>results/cut/*.png</code>)</h3>
+<div class="cols">
+<div><h4>FIST</h4><img class="cutimg" src="@@IMG_FIST@@" alt="rezy FIST"></div>
+<div><h4>OPEN</h4><img class="cutimg" src="@@IMG_OPEN@@" alt="rezy OPEN"></div>
+<div><h4>THUMB_UP</h4><img class="cutimg" src="@@IMG_THUMB_UP@@" alt="rezy THUMB_UP"></div>
+<div><h4>WAVE_RIGHT</h4><img class="cutimg" src="@@IMG_WAVE_RIGHT@@" alt="rezy WAVE_RIGHT"></div></div>
+<p class="note">Zelená prerušovaná = prah štartu, oranžová prerušovaná = prah zotrvania, červené pásy = nájdené úseky.</p>
+
+<div class="anim" id="a11"><div class="ttl">Animácia 10 – Počet nahrávok Dana podľa gesta: pred → po (V4)</div><div class="stage"></div>
+<div class="note">„Pred“: UP/DOWN po 39 (z logu a zadania), ostatné 6–8 (z <code>calib_v2_bench.log</code>: REST 6, FIST 7, OPEN 7, THUMB_UP 8, WAVE_LEFT 8, WAVE_RIGHT 8). „Po“: WAVE_RIGHT 30, FIST 24, OPEN 23, THUMB_UP 23 (zo zadania); WAVE_LEFT 8 a REST 6 sa nezmenili.</div></div>
+<div class="warn"><b>NEZMERANÉ:</b> či V4 skutočne <b>znížil</b> zámeny WAVE_RIGHT ↔ UP a OPEN ↔ DOWN. Nové modely sú natrénované aj na vystrihnutých klipoch, takže offline skóre by bolo vnútrovzorkové; potvrdí to až živý test (alebo hold-out osoba/sedenie, ktoré zatiaľ nie je urobené).</div>
+
+<!-- ======================================================================= 6 -->
+<h2 id="s6">6 · Tréningový recept a rozdiel V1 → V2 → V3 → V4</h2>
+<div class="card"><b>Príkazy V4</b> (<code>results/run_v4.sh</code>):<br>
+<code>python training/train_rob_control.py --ml-only --transitions --window 0.7 --prefix ROB_CONTROL_V4 --multi-calib 12 --stream-repeats 2 --no-cv</code><br>
+<code>python training/train_rob_control.py --nn-only --transitions --prefix ROB_CONTROL_V4 --multi-calib 12 --stream-repeats 2</code><br>
+<ul><li><b>Ľudia:</b> Dano, Betka, Bruno, Miso (vynechaní: Barbora, Michal, Tomáš). UP/DOWN iba od Dana.</li>
+<li><b>Modely:</b> <span class="tag ml">ML</span> tri lesy <code>rf-500-leaf3</code>, <code>rf-500</code>, <code>et-500-leaf3</code> (+ soft vote v aplikácii) a <span class="tag nn">NN</span> <code>ROB_CONTROL_V4-nn-gru</code>.</li>
+<li><b>--transitions</b> okná cez prechody (θ = 0,5); <b>--window 0.7</b> ML okno; <b>--multi-calib 12</b> okná sa opakujú pod 12 skutočnými Danovými kalibráciami (živé zametanie, rôzne škály; jedna kalibračná škála dala 49,6 % na nasledujúcej kalibrácii); <b>--stream-repeats 2</b>; <b>--no-cv</b> bez (optimistického) CV – rýchlejšie.</li>
+<li>Váhy tried sú <code>balanced</code> (ML). V3/V4 NN a ML nemajú subject-independent skóre (fitted na všetkých oknách týchto 4 ľudí).</li></ul></div>
+<div id="vertab"></div>
+<p class="note">Zdroj: <code>results/rob_control_v1.log</code> (okná, nahrávky, čas tréningu) a <code>models/zoo/ROB_CONTROL_V*/meta.json</code>. Pozn.: V1 sa v logu trénoval viackrát (aj s 12/16 kalibráciami: 12 299 a 15 763 ML okien); tabuľka berie prvý beh každej verzie.</p>
+
+<!-- ======================================================================= 7 -->
+<h2 id="s7">7 · Neurónová sieť po vrstvách</h2>
+<p>Vstup do siete: okno <b>8 kanálov × T vzoriek</b> (@ 60 Hz) → <b>rekalibrácia</b> (affine, podľa kalibrácie osoby) → <code>log1p</code> + štandardizácia po kanáloch (scaler je uložený v checkpointe) → vrstvy → 8 pravdepodobností. Na tejto sieti sme <b>nemenili žiadnu vrstvu</b>: nasadené je <b>GRU</b> (4 585 parametrov) – aj vo V1, aj vo V4 (potvrdené <code>meta.json</code>). Ostatné architektúry z <code>nn_arch.KINDS</code> (CNN, CNN-GRU, TCN, TSMixer = MLP, …) sú len <b>porovnanie</b>, nie nasadenie. Zmenili sa <b>dáta</b> (prechodové okná, 316 nahrávok, 12 kalibrácií) a <b>to, čo sa deje za sieťou</b> (HMM + brána).</p>
+<div class="anim" id="a9"><div class="ttl">Animácia 11 – Tok signálu cez vrstvy <span class="note">(vyber architektúru)</span></div>
+<div class="ctl" id="archtabs"></div><div class="stage"></div>
+<div class="note" id="archnote"></div></div>
+<h3>Počty parametrov všetkých architektúr (napočítané z <code>nn_arch.build(kind, 8, 8, 60)</code>)</h3>
+<div class="card" id="archbars"></div>
+<p class="note">Poznámka: počet parametrov TSMixer a chan_transformer závisí od dĺžky okna T (tu 60); ostatné nie. Z hodnôt v tomto reporte sa nedá usúdiť, ktorá architektúra je „lepšia“ na týchto dátach – také porovnanie je v <code>doc/MODELS_COMPARED.md</code> (leave-one-person-out, 2 seedy) a nie je súčasťou tohto reportu.</p>
+<div class="bad"><b>Zistená chyba vo V3/V4 NN (potvrdené z kódu a z meta.json, nie z merania na hardvéri):</b> NN beh vo <code>run_v4.sh</code> nedostal <code>--window 0.7</code>. <code>TransitionData._stream()</code> preto použil predvolených <b>1,0 s</b> (<code>ZR.ML_SETUP</code>), takže V3/V4 NN sú trénované na oknách 60 vzoriek (<code>win_samples = 60</code>). Živý <code>NeuralEngine</code> pritom berie 0,7 s signálu a preškáluje ho na 60 vzoriek, takže živý signál je pre sieť natiahnutý ~1,4× oproti tréningu. ML lesy (<code>--window 0.7</code>) sa to netýka.</div>
+<div class="ok"><b>V4W – oprava.</b> Rovnaký recept ako V4 NN, ale s <code>--window 0.7</code>: <code>python training/train_rob_control.py --nn-only --transitions --window 0.7 --prefix ROB_CONTROL_V4W --multi-calib 12 --stream-repeats 2</code>. Model <code>ROB_CONTROL_V4W-nn-gru</code> sa učí na oknách 0,7 s (42 vzoriek), teda na tom, čo vidí naživo. V4 sa neprepísala. Rozdiel okrem okna: tréning si sám vybral 12 sweepov Dana a V4W vzala aj sweep z 12-04T16:30 (V4 ho nemala), takže prípadný rozdiel nemožno pripísať iba oknu. <b>Stav: tréning beží, výsledok nezmeraný, živý test neprebehol.</b></div>
+
+<!-- ======================================================================= 8 -->
+<h2 id="s8">8 · Živá cesta dát (pipeline)</h2>
+<p><code>controller.tick()</code> → <code>engine.py</code> → klasifikátor (<code>LivePredictor</code> pre ML, <code>NeuralEngine</code> pre NN) → <code>StickyDecoder</code> → <code>Gate</code> → robot. Každých 150 ms (<code>PREDICTION_INTERVAL_MS</code> / <code>NN_INTERVAL_MS</code>) sa okno signálu odošle klasifikátoru, ktorý beží vo vlastnom vlákne / procese.</p>
+<div class="anim" id="a10"><div class="ttl">Animácia 12 – Tok jedného okna od armbandu po akciu robota</div><div class="stage"></div></div>
+
+<!-- ======================================================================= 9 -->
+<h2 id="s9">9 · Čo je overené a čo nie (poctivo)</h2>
+<div class="ok"><b>Overené (offline, z uložených súborov):</b>
+<ul><li>Simulácia na 54 held-out udalostiach (4 ľudia), cez skutočné <code>LivePredictor</code> + <code>Gate</code> + dekodér v <code>tools/live_sim*.py</code>; čísla zo sekcie 1.</li>
+<li>Benchmark kalibrácie V1 vs V2: model trénovaný bez testovanej osoby, test na jej inak vybraných držaniach (<code>calib_v2_bench.json</code>); ablácia (<code>calib_v2_ablation_k3.json</code>).</li>
+<li>Tréning V3 a V4 dobehol (logy <code>rob_v3_*.log</code>, <code>rob_v4_*.log</code>); počty okien a nahrávok sú z logov; počty parametrov sú napočítané.</li>
+<li>Rezanie voľných nahrávok: výstup (70 klipov) a grafy sú v dátach a v <code>results/cut/</code>.</li></ul></div>
+<div class="bad"><b>Neoverené / nezmerané:</b>
+<ul>
+<li><b>Žiadne živé overenie na hardvéri</b> pre V3/V4 modely, HMM dekodér, ani kalibráciu V2 (so živým armbandom a robotom).</li>
+<li><b><code>NNWorkerScorer</code> a <code>training/nn_calib_worker.py</code> sa nikdy nespustili</b> – kalibrácia V2 optimalizovaná voči NN je teda len napísaný kód.</li>
+<li>Simulácia lepí uložené klipy; pre gestá bez skutočného kontextu (mimo UP/DOWN) sú prechody syntetické rampy 0,25 s. Modely v simulácii boli fitované na podmnožine (train 186 / held 60 prúdov) a výsledky závisia od kalibrácie odvodenej z dát.</li>
+<li>Kontrola produkčnej vetvy (24 gest, Dano; 1,37 → 0,72 s vs 0,83 s pre V3) je z V3 reportu (modely natrénované aj na tomto sete) – je to kontrola zapojenia, nie skóre; surový log nie je v <code>results/</code>.</li>
+<li>Kalibračný benchmark: k = 5 iba pre 3 ľudí (Betka, Bruno, Dano); Barbora: V2 pomáha nespoľahlivo (sekcia 4). Ablácia je optimistická (výber na tých istých dátach). Držania v benchi sú ako v bežnom použití (nie maximálna sila).</li>
+<li>Či V4 znížil zámeny WAVE_RIGHT ↔ UP a OPEN ↔ DOWN: <b>nezmerané</b>. Kosínusové podobnosti sú zo zadania, nie prepočítané tu.</li>
+<li>V3/V4 modely nemajú subject-independent skóre ani maticu zámien (tréning na všetkých oknách štyroch ľudí, <code>--no-cv</code>).</li>
+<li>Dano má stále málo nahrávok pre <b>WAVE_LEFT (8)</b> a <b>REST (6)</b>.</li>
+<li>Možný nesúlad okna NN vo V3/V4 (sekcia 7) – neoverené.</li>
+<li>Skutočný robot s ramenom nebol pri V3/V4 testovaný; UP/DOWN existujú iba od Dana.</li></ul></div>
+
+<div class="ban" style="margin-top:46px">Tento dokument nie je súčasťou článku. Je to mimo článku – interná dokumentácia Robot control V4.</div>
+<footer class="note">Robot control V4 – interná dokumentácia. Generované <code>tools/make_v4_report.py</code>.</footer>
+
+<script>
+const D=/*@@DATA@@*/null;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const sk=(x,d=1)=>Number(x).toFixed(d).replace('.',',');
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const COL={REST:'#94a3b8',WAVE_RIGHT:'#22c55e',UP:'#a855f7',DOWN:'#ec4899',FIST:'#ef4444',OPEN:'#06b6d4',THUMB_UP:'#eab308',WAVE_LEFT:'#f97316',ml:'#3b82f6',nn:'#f59e0b'};
+
+/* ---------------------------------------------------------------- animation harness */
+function mkAnim(id,dur,render){
+  const root=document.getElementById(id), stage=$('.stage',root);
+  const tb=document.createElement('div');tb.className='tb';
+  tb.innerHTML='<button class="play">▶ Play</button><button class="rst">⟲ Restart</button><input type="range" min="0" max="1000" value="0" aria-label="čas animácie"><span class="tt"></span>';
+  root.insertBefore(tb,stage);
+  const bp=$('.play',tb),br=$('.rst',tb),rg=$('input',tb),tt=$('.tt',tb);
+  let t=0,playing=false,last=0,started=false;
+  const A={
+    draw(){render(clamp(t/dur,0,1),t,stage,A);rg.value=Math.round(1000*t/dur);tt.textContent=t.toFixed(1)+' / '+dur.toFixed(1)+' s'},
+    play(){if(t>=dur)t=0;playing=true;last=performance.now();bp.textContent='⏸ Pause';requestAnimationFrame(step)},
+    pause(){playing=false;bp.textContent='▶ Play'}
+  };
+  function step(now){if(!playing)return;t+=(now-last)/1000;last=now;if(t>=dur){t=dur;A.draw();A.pause();return}A.draw();requestAnimationFrame(step)}
+  bp.onclick=()=>playing?A.pause():A.play();
+  br.onclick=()=>{t=0;A.draw();A.play()};
+  rg.oninput=()=>{A.pause();t=dur*rg.value/1000;A.draw()};
+  new IntersectionObserver((es,io)=>{es.forEach(e=>{if(e.isIntersecting&&!started){started=true;if(!RM)A.play()}})},{threshold:.3}).observe(root);
+  if(RM)t=dur;
+  A.draw();
+  return A;
+}
+const svg=(w,h,inner)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img">${inner}</svg>`;
+const T=(x,y,s,cls='',anchor='start',extra='')=>`<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}" ${extra}>${s}</text>`;
+
+/* ---------------------------------------------------------------- static bits: KPIs, tables, bar charts */
+const S=D.sim;
+$('#k_lat').textContent=sk(S[0].lat,2)+' → '+sk(S[2].lat,2)+' s';
+$('#k_wr').textContent=sk(S[0].wrong,2)+' → '+sk(S[2].wrong,2)+' s';
+$('#k_hit').textContent=Math.round(S[0].hit)+' → '+Math.round(S[2].hit)+' %';
+$('#k_cal').textContent=sk(D.bench_means['3'].v1.mean)+' → '+sk(D.bench_means['3'].v2.mean)+' %';
+let h='<table><tr><th>Konfigurácia</th><th class="n">zásah %</th><th class="n">latencia (medián) s</th><th class="n">návrat na REST s</th><th class="n">zlé gesto zobrazené s/gesto</th></tr>';
+S.forEach(r=>h+=`<tr><td>${r.name}</td><td class="n">${sk(r.hit,0)}</td><td class="n">${sk(r.lat,2)}</td><td class="n">${sk(r.rel,2)}</td><td class="n">${sk(r.wrong,2)}</td></tr>`);
+$('#simtab').innerHTML=h+'</table><p class="note">Rýchly profil (posledný riadok): latencia 0,68 s; nasadený „balanced“ 0,89 s.</p>';
+$('#rmeth').textContent=D.calib.method;$('#racc').textContent=(D.calib.accept?'prijatá':'zamietnutá')+' – '+D.calib.reason;
+$('#cutdur').textContent=sk(D.cut.dur_full,0);$('#cutn').textContent=D.cut.n_spans_full;
+
+function barRows(el,rows,max,fmt,color){
+  el.innerHTML=rows.map(r=>`<div class="row"><span class="lab">${r.lab}</span><span class="bar"><i data-w="${100*r.val/max}" style="background:${r.color||color}"></i></span><b>${fmt(r.val)}</b></div>`).join('');
+  const fill=()=>$$('i',el).forEach(i=>i.style.width=(RM?'':'')+i.dataset.w+'%');
+  if(RM){fill();return}
+  new IntersectionObserver((es,io)=>{if(es[0].isIntersecting){setTimeout(fill,60);io.disconnect()}},{threshold:.2}).observe(el);
+}
+const NAMES={v1:'V1 (jedno držanie, max z p95)',v1_pool:'V1 na zlúčených držaniach',v2a:'V2 len stage A (šablóny)',v2:'V2 plná (stage A + B)',oracle:'oracle (všetky vlastné dáta, nerealizovateľné)'};
+function drawBench(k){
+  const m=D.bench_means[k],n=m.v1.n;
+  const rows=['v1','v1_pool','v2a','v2','oracle'].map(x=>({lab:NAMES[x],val:m[x].mean,color:x==='v2'?D.calibcol||'#22c55e':(x==='oracle'?'#64748b':'#3b82f6')}));
+  $('#benchbars').innerHTML=`<h4>${k} držanie/í na gesto · priemer z ${n} ľudí</h4><div id="bb"></div><p class="note">presnosť okien na iných nahrávkach tej istej osoby; model trénovaný bez nej.</p>`;
+  barRows($('#bb'),rows,100,v=>sk(v)+' %');
+  const P=D.bench_people[k];let t='<div class="card"><h4>Po osobách ('+k+' držanie/í)</h4><table><tr><th>osoba</th><th class="n">V1</th><th class="n">V2</th><th class="n">rozdiel</th><th class="n">± (V2)</th></tr>';
+  Object.keys(P).forEach(p=>{const a=P[p].v1,b=P[p].v2,d=b-a;t+=`<tr><td>${p}</td><td class="n">${sk(a)} %</td><td class="n">${sk(b)} %</td><td class="n ${d>=0?'pos':'neg'}">${d>=0?'+':''}${sk(d)}</td><td class="n">${sk(D.bench_people[k+'_sd'][p])}</td></tr>`});
+  $('#benchpp').innerHTML=t+'</table></div>';
+}
+$$('#benchtabs button').forEach(b=>b.onclick=()=>{$$('#benchtabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');drawBench(b.dataset.k)});
+drawBench('3');
+const AN={'v1':'V1 (základ)','A-start lam.05 (bench)':'start A, λ 0,05 (bench)','v1-start lam.05':'start v1, λ 0,05','v1pool-start lam.05':'start v1_pool, λ 0,05','best-start lam.05':'najlepší štart, λ 0,05','best-start lam.20':'najlepší štart, λ 0,20 (silná penalta)','best-start lam.05 wide':'najlepší štart, λ 0,05, clamp široký','best-start lam.05 narrow':'najlepší štart, λ 0,05, clamp úzky','best-start lam.01':'najlepší štart, λ 0,01 (NASADENÉ)'};
+const ak=['v1','A-start lam.05 (bench)','v1-start lam.05','v1pool-start lam.05','best-start lam.05','best-start lam.20','best-start lam.05 wide','best-start lam.05 narrow','best-start lam.01'];
+barRows($('#ablbars'),ak.map(k=>({lab:AN[k],val:D.abl_means[k],color:k==='v1'?'#64748b':(k==='best-start lam.01'?'#22c55e':'#8b5cf6')})),100,v=>sk(v)+' %');
+
+/* versions table */
+(function(){
+  const V=D.vers,M=D.meta;
+  const rows=[
+   ['V1','POINT / FINGERS_IN_HLAFWAY (neskôr premenované UP / DOWN)','clipy len v označenom úseku','1,0 s','priemer 5 + brána 0,65/3/0,3','V1'],
+   ['V2','UP / DOWN (prenahrané), 16 kalibrácií','clipy len v označenom úseku','1,0 s','priemer 5 + brána 0,65/3/0,3','V2'],
+   ['V3','UP / DOWN, 12 kalibrácií','zlepené prúdy s prechodmi, θ 0,5','0,7 s','HMM + brána 0,5/2/0,15','V3'],
+   ['V4','+ 70 vystrihnutých klipov (FIST, OPEN, THUMB_UP, WAVE_RIGHT)','ako V3','0,7 s','HMM + brána 0,5/2/0,15','V4']];
+  let t='<table><tr><th>Verzia</th><th>Dáta / gestá</th><th>Okná v tréningu</th><th class="n">ML okno</th><th>Dekodér</th><th class="n">ML okná</th><th class="n">NN okná</th><th class="n">nahrávky</th><th class="n">NN parametre</th></tr>';
+  rows.forEach(r=>{const v=V[r[5]]||{},nn=M[r[5]+'-nn']||{};t+=`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td><td class="n">${v.ml_windows?v.ml_windows.toLocaleString('sk'):'?'}</td><td class="n">${v.nn_windows?v.nn_windows.toLocaleString('sk'):'?'}</td><td class="n">${v.recordings||'?'}</td><td class="n">${nn.params||'?'}</td></tr>`});
+  $('#vertab').innerHTML=t+'</table>';
+})();
+
+/* ---------------------------------------------------------------- A1 response timeline */
+mkAnim('a1',2.6,(u,t,st)=>{
+  const rows=[{n:'Pred (V1/V2)',r:S[0],c:'#ef4444'},{n:'Po – nasadené (balanced)',r:S[2],c:'#22c55e'},{n:'Po – fast',r:S[3],c:'#3b82f6'}];
+  const x0=190,sc=640/1.8,clock=Math.min(t,1.8);
+  let s='';
+  for(let i=0;i<=18;i+=3){const x=x0+i/10*sc;s+=`<line x1="${x}" y1="22" x2="${x}" y2="128" stroke="#2a3140"/>`+T(x,16,sk(i/10)+' s','dim sm','middle')}
+  s+=T(x0,152,'▲ štart gesta (0 s)','dim sm');
+  rows.forEach((o,i)=>{const y=34+i*32,w=Math.min(clock,o.r.lat)*sc;
+    s+=T(8,y+15,o.n,'sm')+`<rect x="${x0}" y="${y}" width="${w}" height="20" rx="4" fill="${o.c}" opacity=".85"/>`;
+    if(clock>=o.r.lat)s+=T(x0+w+8,y+15,'AKCIA robota po '+sk(o.r.lat,2)+' s','bd sm')});
+  s+=`<line x1="${x0+clock*sc}" y1="22" x2="${x0+clock*sc}" y2="128" stroke="#fff" stroke-width="2"/>`;
+  const k=ease(clamp((t-1.8)/.8,0,1));
+  s+=T(8,184,'Zlé gesto zobrazené (s na gesto)','bd');
+  S.forEach((o,i)=>{const y=194+i*22;s+=T(8,y+14,['pred','+ prechodové okná','+ HMM (balanced)','+ HMM (fast)'][i],'sm')+`<rect x="${x0}" y="${y}" width="${o.wrong/0.3*600*k}" height="16" rx="3" fill="#ef4444"/>`+(k>0.99?T(x0+o.wrong/0.3*600+8,y+13,sk(o.wrong,2)+' s','sm'):'')});
+  st.innerHTML=svg(900,290,s);
+});
+
+/* ---------------------------------------------------------------- decoder lab (A2, A3) */
+const LAB={dt:.15,N:46,g0:1.65,g1:4.65};
+function overlap(a0,a1,b0,b1){return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0))}
+const sig=x=>1/(1+Math.exp(-x));
+function norm(p){const s=p.reduce((a,b)=>a+b,0);return p.map(x=>x/s)}
+function synthRaw(scn,old){ // classes: 0 REST, 1 WAVE_RIGHT, 2 UP
+  const L=old?1.0:.7,out=[];
+  for(let i=0;i<LAB.N;i++){
+    const t=i*LAB.dt,f=overlap(t-L,t,LAB.g0,LAB.g1)/L,w=.03*Math.sin(i*1.9)+.02*Math.sin(i*4.3);
+    let p;
+    if(old){
+      if(f===0)p=[.88,.04,.08];
+      else if(f>=.92)p=[.1,.82,.08];
+      else if(scn==='phantom'&&f<.4)p=[.2,.25,.55];
+      else{const wr=.1+.78*f;p=[Math.max(.04,1-wr-.04),wr,.04]}
+    }else{
+      const g=sig((f-.5)*14);p=[1-g-.02,g,.02];if(f===0)p=[.94,.03,.03];
+    }
+    p=norm(p.map((x,k)=>Math.max(.01,x+(k===1?w:k===0?-w:0))));out.push(p);
+  }
+  return out;
+}
+function hmmRun(raw){
+  const k=3,r=0,stay=.95,toRest=.25,eps=.01,restStay=.93,Tm=[];
+  for(let i=0;i<k;i++){let row=Array(k).fill(0);if(i===r){row=row.map(()=>(1-restStay)/(k-1));row[i]=restStay}else{row=row.map(()=>eps);row[i]=stay;row[r]=toRest;const s=row.reduce((a,b)=>a+b,0);row=row.map(x=>x/s)}Tm.push(row)}
+  let b=Array(k).fill(1/k);const out=[];
+  raw.forEach(p=>{const pc=p.map(x=>Math.max(1e-3,x));const nb=[0,1,2].map(j=>(Tm[0][j]*b[0]+Tm[1][j]*b[1]+Tm[2][j]*b[2])*pc[j]);const s=nb.reduce((a,c)=>a+c,0);b=nb.map(x=>x/s);out.push(b.slice())});
+  return out;
+}
+function maRun(raw,n){return raw.map((_,i)=>{const a=raw.slice(Math.max(0,i-n+1),i+1);return [0,1,2].map(k=>a.reduce((s,p)=>s+p[k],0)/a.length)})}
+function gateRun(post,minc,stableN,confirm){
+  let cur=0,count=0,runStart=0,stable=0,armed=false;const st=[],fire=[];
+  post.forEach((p,i)=>{const now=i*LAB.dt;let a=0,c=p[0];for(let k=1;k<3;k++)if(p[k]>p[a]){a=k}c=p[a];const eff=(c>=minc)?a:0;
+    if(eff===cur)count++;else{cur=eff;count=1;runStart=now}
+    if(count>=stableN&&now-runStart>=confirm-1e-9&&eff!==stable){stable=eff;armed=true}
+    let f=-1;if(armed&&stable!==0){f=stable;armed=false}if(stable===0)armed=false;st.push(stable);fire.push(f)});
+  return {st,fire};
+}
+function labModel(scn){
+  const rawO=synthRaw(scn,true),rawN=synthRaw(scn,false);
+  const pO=maRun(rawO,5),pN=hmmRun(rawN);
+  return {rawO,rawN,pO,pN,gO:gateRun(pO,.65,3,.3),gN:gateRun(pN,.5,2,.15)};
+}
+const NAMES3=['REST','WAVE_RIGHT','UP'],C3=[COL.REST,COL.WAVE_RIGHT,COL.UP];
+function argm(p){let a=0;for(let k=1;k<3;k++)if(p[k]>p[a])a=k;return a}
+function chainPanel(y0,title,raw,post,gate,i1,tag){
+  const x0=70,W=800,H=96,dx=W/(LAB.N-1);let s='';
+  s+=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#12171e" stroke="#2a3140"/>`+T(8,y0+14,title,'bd sm')+T(8,y0+30,tag,'dim sm');
+  [.25,.5,.75].forEach(f=>{s+=`<line x1="${x0}" x2="${x0+W}" y1="${y0+H-f*H}" y2="${y0+H-f*H}" stroke="#222a36"/>`});
+  const ln=(arr,k,c,w,o)=>{let d='';for(let i=0;i<=i1;i++)d+=(i?'L':'M')+(x0+i*dx).toFixed(1)+' '+(y0+H-arr[i][k]*H).toFixed(1);return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/>`};
+  s+=ln(raw,1,C3[1],1,.35)+ln(raw,2,C3[2],1,.35)+ln(post,1,C3[1],2.6,1)+ln(post,2,C3[2],2.6,1);
+  // lanes: shown label, stable
+  const ly=y0+H+4;
+  for(let i=0;i<=i1;i++){const a=argm(post[i]);s+=`<rect x="${x0+i*dx-dx/2}" y="${ly}" width="${dx}" height="9" fill="${C3[a]}"/>`;s+=`<rect x="${x0+i*dx-dx/2}" y="${ly+11}" width="${dx}" height="9" fill="${C3[gate.st[i]]}"/>`;if(gate.fire[i]>0)s+=`<path d="M${x0+i*dx-6} ${ly+34} l6 -11 l6 11z" fill="#fff"/>`}
+  s+=T(6,ly+8,'zobraz.','dim sm')+T(6,ly+19,'brána','dim sm');
+  return s;
+}
+function labStats(m){
+  const lat=(g)=>{const i=g.fire.findIndex(f=>f===1);return i<0?null:i*LAB.dt-LAB.g0};
+  const ph=(p)=>p.reduce((s,q,i)=>s+(argm(q)===2?LAB.dt:0),0);
+  return {lo:lat(m.gO),ln:lat(m.gN),po:ph(m.pO),pn:ph(m.pN)};
+}
+function mkLab2(id,scn){
+  const m=labModel(scn),stt=labStats(m);
+  mkAnim(id,6.9,(u,t,st)=>{
+    const i1=Math.min(LAB.N-1,Math.floor(t/LAB.dt)),x0=70,W=800,gx=LAB.g0/(LAB.dt*(LAB.N-1))*W,gw=(LAB.g1-LAB.g0)/(LAB.dt*(LAB.N-1))*W;
+    let s=T(8,22,'pravda','bd sm')+`<rect x="${x0}" y="10" width="${W}" height="16" fill="#12171e" stroke="#2a3140"/><rect x="${x0+gx}" y="10" width="${gw}" height="16" fill="${C3[1]}" opacity=".85"/>`+T(x0+gx+6,22,'WAVE_RIGHT drží gesto','sm bd','start','style="fill:#06210f"');
+    s+=chainPanel(40,'PRED (V1/V2)',m.rawO,m.pO,m.gO,i1,'okno 1,0 s, priemer 5, brána 0,65/3/0,3 s');
+    s+=chainPanel(196,'PO (V4)',m.rawN,m.pN,m.gN,i1,'okno 0,7 s, HMM, brána 0,5/2/0,15 s');
+    const cx=x0+i1*W/(LAB.N-1);s+=`<line x1="${cx}" y1="34" x2="${cx}" y2="350" stroke="#fff" stroke-opacity=".6"/>`;
+    s+=`<g class="sm">`+`<rect x="${x0}" y="358" width="9" height="9" fill="${C3[1]}"/>`+T(x0+14,366,'WAVE_RIGHT (tenká = surová odpoveď okna, hrubá = po dekodéri)','dim sm')+`<rect x="${x0+420}" y="358" width="9" height="9" fill="${C3[2]}"/>`+T(x0+434,366,'UP (fantóm)','dim sm')+`<rect x="${x0+520}" y="358" width="9" height="9" fill="${C3[0]}"/>`+T(x0+534,366,'REST   ▲ = brána spustí akciu','dim sm')+`</g>`;
+    st.innerHTML=svg(900,376,s);
+    $('#'+id+'_r').innerHTML=`Ilustračná odozva: <b>pred</b> ${stt.lo==null?'–':sk(stt.lo,2)+' s'} do akcie, zlé gesto zobrazené ${sk(stt.po,2)} s · <b>po</b> ${stt.ln==null?'–':sk(stt.ln,2)+' s'} do akcie, zlé gesto zobrazené ${sk(stt.pn,2)} s (syntetický príklad, nie merané čísla).`;
+  });
+}
+['a2','a3'].forEach(id=>{const d=document.createElement('div');d.className='note';d.id=id+'_r';document.getElementById(id).appendChild(d)});
+mkLab2('a2','latency');mkLab2('a3','phantom');
+
+/* ---------------------------------------------------------------- A8 stitching windows */
+mkAnim('a8',6,(u,t,st)=>{
+  const gap=1.6,ramp=.25,clip=2.6,tot=gap+ramp+clip+ramp+gap,x0=40,W=820,sx=W/tot,WS=.7,step=.15;
+  const gs=gap+ramp,ge=gs+clip;
+  let s=`<rect x="${x0}" y="40" width="${gap*sx}" height="26" fill="${COL.REST}" opacity=".6"/>`+`<rect x="${x0+gap*sx}" y="40" width="${ramp*sx}" height="26" fill="url(#rg)"/>`+`<rect x="${x0+gs*sx}" y="40" width="${clip*sx}" height="26" fill="${COL.WAVE_RIGHT}" opacity=".85"/>`+`<rect x="${x0+ge*sx}" y="40" width="${ramp*sx}" height="26" fill="url(#rg2)"/>`+`<rect x="${x0+(ge+ramp)*sx}" y="40" width="${gap*sx}" height="26" fill="${COL.REST}" opacity=".6"/>`;
+  s=`<defs><linearGradient id="rg"><stop offset="0" stop-color="${COL.REST}"/><stop offset="1" stop-color="${COL.WAVE_RIGHT}"/></linearGradient><linearGradient id="rg2"><stop offset="0" stop-color="${COL.WAVE_RIGHT}"/><stop offset="1" stop-color="${COL.REST}"/></linearGradient></defs>`+s;
+  s+=T(x0+gap*sx/2,57,'REST 1,6 s','sm','middle')+T(x0+(gs+clip/2)*sx,57,'klip s gestom (ilustr. 2,6 s)','sm bd','middle','style="fill:#06210f"')+T(x0+(gap+ramp/2)*sx,36,'rampa','dim sm','middle')+T(x0+(ge+ramp/2)*sx,36,'rampa','dim sm','middle');
+  const maxA=tot-WS,a=Math.floor(clamp(t/6*1.0,0,1)*maxA/step)*step; // window start
+  const win0=a,win1=a+WS,share=overlap(win0,win1,gs,ge)/WS;
+  // label lane for all windows up to current
+  s+=T(x0,104,'štítok okna (podľa podielu gesta)','dim sm');
+  for(let w=0;w<=a+1e-9;w+=step){const sh=overlap(w,w+WS,gs,ge)/WS;const lab=sh===0?'REST':(sh>=.5?'G':'REST');s+=`<rect x="${x0+(w+WS)*sx-step*sx/2}" y="110" width="${step*sx}" height="14" fill="${lab==='G'?COL.WAVE_RIGHT:COL.REST}" opacity="${sh>0&&sh<.5?.55:1}" ${sh>0&&sh<.5?'stroke="#fff" stroke-width=".6"':''}/>`}
+  s+=`<rect x="${x0+win0*sx}" y="34" width="${WS*sx}" height="38" fill="none" stroke="#fff" stroke-width="2.5" rx="4"/>`;
+  // share bar
+  s+=T(x0,160,'podiel gesta v okne','bd sm')+`<rect x="${x0+130}" y="148" width="300" height="16" fill="#12171e" stroke="#2a3140"/><rect x="${x0+130}" y="148" width="${300*share}" height="16" fill="${COL.WAVE_RIGHT}"/><line x1="${x0+130+150}" x2="${x0+130+150}" y1="144" y2="168" stroke="#fff" stroke-dasharray="3 3"/>`+T(x0+130+150,180,'θ = 0,5','sm','middle')+T(x0+440,161,sk(share*100,0)+' %','bd','start');
+  const lab=share===0?'REST (celé okno je pokoj)':(share>=.5?'WAVE_RIGHT (≥ θ)':'REST (0 < podiel < θ → ešte nie)');
+  s+=T(x0+520,161,'štítok: '+lab,'bd','start',`style="fill:${share>=.5?COL.WAVE_RIGHT:'#cbd5e1'}"`);
+  s+=T(x0,214,'Čo sa model vďaka tomu naučí: okná polovica-pokoj/polovica-gesto majú správny štítok, takže ich neodhadne ako iné gesto (fantóm).','dim sm');
+  st.innerHTML=svg(900,230,s);
+});
+
+/* ---------------------------------------------------------------- A4 calibration apply */
+(function(){
+  const sel=$('#a4g'),C=D.calib;Object.keys(C.med).forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;if(g==='WAVE_LEFT')o.selected=true;sel.appendChild(o)});
+  const A=mkAnim('a4',8,(u,t,st)=>{
+    const g=sel.value,m=C.med[g],rest=C.rest;
+    const caps=['① surový signál (medián držania, impulzy zariadenia)','② − hladina pokoja','③ ÷ (ref − pokoj) · 600  → spoločná škála','④ výsledok: toto vidí model'];
+    const sg=clamp((u-.08)/.84,0,1)*3,k=Math.min(2,Math.floor(sg)),f=ease(sg-k>1?1:sg-k);
+    const stage=sg<.15?0:sg<1?1:sg<2?2:3;
+    const panel=(ox,ref,title,color)=>{
+      const v0=m.map(x=>x),v1=m.map((x,i)=>Math.max(0,x-rest[i])),v2=m.map((x,i)=>Math.max(0,x-rest[i])*C.target/Math.max(ref[i]-rest[i],1));
+      const st3=[v0,v1,v2];const vals=m.map((_,i)=>sg>=3?v2[i]:lerp(st3[k][i],st3[k+1]?st3[k+1][i]:v2[i],f));
+      const mx=[v0,v1,v2].map(a=>Math.max(...a));const amax=(sg>=3?mx[2]:lerp(mx[k],mx[Math.min(2,k+1)],f))*1.12;
+      let s=`<rect x="${ox}" y="20" width="430" height="260" fill="#12171e" stroke="#2a3140" rx="6"/>`+T(ox+10,38,title,'bd');
+      const bw=40;
+      vals.forEach((v,i)=>{const h=Math.max(1,v/amax*190),x=ox+22+i*50;s+=`<rect x="${x}" y="${250-h}" width="${bw}" height="${h}" fill="${color}" opacity=".9"/>`+T(x+bw/2,244-h,Math.round(v),'sm','middle')+T(x+bw/2,266,'CH'+(i+1),'dim sm','middle');
+        if(sg<1){const yr=250-rest[i]/amax*190;s+=`<line x1="${x-2}" x2="${x+bw+2}" y1="${yr}" y2="${yr}" stroke="#fbbf24" stroke-width="2"/>`}});
+      s+=T(ox+10,54,'os 0 – '+Math.round(amax),'dim sm');
+      return s+T(ox+420,38,'ref: '+ref.map(x=>Math.round(x)).join(' '),'dim sm','end','style="font-size:9.5px"');
+    };
+    let s=panel(10,C.ref_v1,'V1 – referencia z jedného držania','#3b82f6')+panel(460,C.ref_a,'V2 – referencia (stage A, šablóny)','#22c55e');
+    s+=T(450,300,caps[stage],'bd','middle');
+    if(sg<1)s+=T(450,316,'žltá čiarka = hladina pokoja kanála','dim sm','middle');
+    st.innerHTML=svg(900,324,s);
+  });
+  sel.onchange=()=>A.draw();
+})();
+
+/* ---------------------------------------------------------------- A5 pipeline */
+mkAnim('a5',12,(u,t,st)=>{
+  const N=[
+   {x:20,y:20,w:210,h:70,t:['Meranie','pokoj ~5 s + každé gesto','3–5× po 3 s'],d:'Kalibračný dialóg: modrý ComboBox CALIBRATION VERSION (V1 / V2). Každé gesto sa spraví viackrát, každé držanie sa posúdi (kontrast, úroveň).'},
+   {x:260,y:20,w:210,h:70,t:['prepare()','preskoč 0,5 s a 0,3 s','okná 1,0 s, krok 0,12 s'],d:'Z každého držania sa berie ustálená časť; každé okno je označený príklad (vieme, ktoré gesto bolo zadané). REST okná z pokoja.'},
+   {x:500,y:20,w:180,h:70,t:['Stage A (~50 ms)','kandidáti štartu:','v1 · v1_pool · templates'],d:'v1 = max p95 z držaní; v1_pool = p95 zlúčených dát; templates = vážený medián kanála mapujúci namerané ustálené úrovne na šablóny z trénovacích dát.'},
+   {x:710,y:20,w:180,h:70,t:['Výber štartu','NLL nasadeného','klasifikátora → min.'],d:'Pre každého kandidáta sa spočíta trieda-vyvážená orezaná záporná log-vierohodnosť správnej triedy (REST váha 1,5). Vyberie sa najnižšia.'},
+   {x:20,y:150,w:300,h:90,t:['Stage B (15–35 s, predvolene 20 s)','coordinate descent na log-gainoch','8 kanálov + globálny, kroky 0,30 / 0,15 / 0,07','λ = 0,01, clamp 0,5 – 2×'],d:'Každé okno každého držania je príklad – nie len peak. Penalta λ·Σg² a clamp bránia pretrénovaniu pri 3 držaniach.'},
+   {x:360,y:150,w:250,h:90,t:['Brána (leave-one-hold-out)','prefit bez 1 držania gesta,','skóre V2 vs V1 na vynechaných'],d:'V2 sa ponúkne iba ak je aspoň taká dobrá ako V1 (tolerancia 0,5 b.), LOHO ≥ 50 %, v-sample ≥ V1 − 2 b. a držania sa nelíšia príliš (rozptyl ≤ 45 %).'},
+   {x:650,y:150,w:240,h:90,t:['Záznam kalibrácie','rest[], reference[] (rovnaký tvar ako V1)','+ calibration_version 2, v1_fallback, dôvod'],d:'Ak V2 neprejde bránou, uložia sa čísla V1 a dôvod sa zobrazí. Tréning, LivePredictor aj NN worker nepotrebujú zmenu.'}];
+  const order=[0,1,2,3,4,5,6],act=Math.min(6,Math.floor(u*7)),fr=(u*7)-act;
+  let s=`<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6z" fill="#64748b"/></marker></defs>`;
+  const cen=n=>[n.x+n.w/2,n.y+n.h/2];
+  const links=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]];
+  links.forEach(([a,b])=>{const A=N[a],B=N[b];let x1=A.x+A.w,y1=A.y+A.h/2,x2=B.x,y2=B.y+B.h/2;if(a===3){x1=A.x+A.w/2;y1=A.y+A.h;x2=B.x+B.w/2;y2=B.y}
+    s+=`<path d="M${x1} ${y1} ${a===3?`C${x1} ${y1+30} ${x2+80} ${y2-30} ${x2+80} ${y2}`:`L${x2} ${y2}`}" stroke="#64748b" fill="none" marker-end="url(#ar)" stroke-width="1.6"/>`});
+  N.forEach((n,i)=>{const on=i===act,done=i<act;s+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" fill="${on?'#1f3a66':'#1a2230'}" stroke="${on?'#60a5fa':(done?'#22c55e':'#334155')}" stroke-width="${on?3:1.5}"/>`;
+    n.t.forEach((l,j)=>s+=T(n.x+n.w/2,n.y+22+j*17,l,j===0?'bd':'sm','middle'))});
+  // moving dot
+  const A=N[act],B=N[Math.min(6,act+1)],a=cen(A),b=cen(B),dx=lerp(a[0],b[0],fr),dy=lerp(a[1],b[1],fr);
+  s+=`<circle cx="${dx}" cy="${dy}" r="7" fill="#fbbf24"><title>tok dát</title></circle>`;
+  s+=T(20,276,'▶ '+N[act].t[0]+': '+N[act].d,'sm');
+  s+=T(20,294,'Rozhodnutie na konci: V2 ≥ V1 na vynechaných držaniach → ulož V2; inak → fallback V1 + dôvod.','dim sm');
+  st.innerHTML=svg(900,306,s);
+});
+
+/* ---------------------------------------------------------------- A6 coordinate descent (toy cost, real algorithm) */
+(function(){
+  const gt=[.45,-.3,.6,.1,-.2,-.95,.25,1.0],w=[1,1.2,.8,1,1.1,1,.9,1.3],lam=.01,lo=Math.log(.5),hi=Math.log(2);
+  const cost=g=>g.reduce((s,x,i)=>s+w[i]*(x-gt[i])**2,0)*.4+lam*g.reduce((s,x)=>s+x*x,0);
+  let g=Array(8).fill(0),best=cost(g),ev=1;const fr=[{g:g.slice(),cost:best,c:-2,ev,step:null}];
+  for(const step of [.30,.15,.07]){let imp=true,guard=0;while(imp&&guard++<40){imp=false;for(const c of [0,1,2,3,4,5,6,7,-1]){for(const sgn of [1,-1]){const g2=g.slice();if(c<0)for(let i=0;i<8;i++)g2[i]+=sgn*step;else g2[c]+=sgn*step;if(g2.some(x=>x<lo||x>hi))continue;ev++;const v=cost(g2);if(v<best-1e-4){g=g2;best=v;imp=true;fr.push({g:g.slice(),cost:best,c,ev,step});break}}}}}
+  mkAnim('a6',7,(u,t,st)=>{
+    const i=Math.min(fr.length-1,Math.floor(u*(fr.length-1))),F=fr[i],x0=110,W=520,L=x=>x0+(Math.log(x)-Math.log(.4))/(Math.log(2.5)-Math.log(.4))*W;
+    let s=`<rect x="${L(.5)}" y="20" width="${L(2)-L(.5)}" height="210" fill="#16301f" opacity=".6"/>`+T(L(.5),14,'clamp 0,5×','dim sm','middle')+T(L(2),14,'2×','dim sm','middle')+`<line x1="${L(1)}" x2="${L(1)}" y1="20" y2="230" stroke="#475569" stroke-dasharray="3 3"/>`+T(L(1),244,'1×','dim sm','middle');
+    for(let c=0;c<8;c++){const y=34+c*23,gain=Math.exp(F.g[c]);s+=T(8,y+13,'CH'+(c+1),'sm')+`<rect x="${x0}" y="${y}" width="${520}" height="15" fill="#12171e"/>`+`<rect x="${F.c===c?L(Math.min(gain,1)):L(Math.min(gain,1))}" y="${y}" width="${Math.abs(L(gain)-L(1))}" height="15" fill="${F.c===c?'#fbbf24':'#3b82f6'}"/>`+T(x0+W+8,y+13,'×'+sk(gain,2),'sm')}
+    const y=34+8*23;s+=T(8,y+13,'globálny','sm')+`<rect x="${x0}" y="${y}" width="520" height="15" fill="#12171e"/>`+(F.c===-1?`<rect x="${x0}" y="${y}" width="520" height="15" fill="#fbbf24" opacity=".25"/>`:'');
+    // cost line
+    const cx=700,cy=40,cw=190,ch=150;s+=`<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#12171e" stroke="#2a3140"/>`+T(cx,cy-8,'cena (NLL + λΣg²)','dim sm');
+    const c0=fr[0].cost,c1=fr[fr.length-1].cost;let d='';for(let k=0;k<=i;k++){d+=(k?'L':'M')+(cx+k/(fr.length-1)*cw)+' '+(cy+ch-(fr[k].cost-c1)/(c0-c1)*ch*.92-4)}
+    s+=`<path d="${d}" fill="none" stroke="#22c55e" stroke-width="2.4"/>`;
+    s+=T(cx,cy+ch+20,'vyhodnotení: '+F.ev,'sm')+T(cx,cy+ch+38,'krok: '+(F.step==null?'–':sk(F.step,2)),'sm')+T(cx,cy+ch+56,'cena '+sk(F.cost,3)+' (štart '+sk(c0,3)+')','sm');
+    st.innerHTML=svg(900,264,s);
+  });
+})();
+
+/* ---------------------------------------------------------------- A7 cutter */
+(function(){
+  const c=D.cut,C=c.C,e=c.e,tt=c.t,n=e.length;
+  const hi=c.hi,lo=c.lo;
+  let on=false,start=0;const raw=[];
+  for(let i=0;i<n;i++){if(!on&&e[i]>=hi){on=true;start=i}else if(on&&e[i]<lo){on=false;raw.push([start,i])}}
+  if(on)raw.push([start,n]);
+  const merged=[];raw.forEach(([a,b])=>{if(merged.length&&tt[a]-tt[merged[merged.length-1][1]-1]<C.MERGE)merged[merged.length-1][1]=b;else merged.push([a,b])});
+  const fin=merged.filter(([a,b])=>{const d=tt[b-1]-tt[a];return d>=C.MIN&&d<=C.MAX});
+  const rest=c.rest,top=Math.max(...e)*1.05;
+  mkAnim('a7',14,(u,t,st)=>{
+    const x0=50,W=830,y0=20,H=170,TX=tt[n-1],X=ti=>x0+ti/TX*W,Y=v=>y0+H-v/top*H;
+    const phase=u<.78?0:(u<.89?1:2),scan=phase===0?u/.78:1,ci=Math.floor(scan*(n-1));
+    let s=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" fill="#12171e" stroke="#2a3140"/>`;
+    s+=`<line x1="${x0}" x2="${x0+W}" y1="${Y(hi)}" y2="${Y(hi)}" stroke="#22c55e" stroke-dasharray="5 4"/>`+T(x0+W-4,Y(hi)-4,'HI = '+C.HI+' (štart)','sm','end','style="fill:#4ade80"')+`<line x1="${x0}" x2="${x0+W}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="#f59e0b" stroke-dasharray="5 4"/>`+T(x0+W-4,Y(lo)+13,'LO = '+C.LO+' (zostáva)','sm','end','style="fill:#fbbf24"')+`<line x1="${x0}" x2="${x0+W}" y1="${Y(rest)}" y2="${Y(rest)}" stroke="#475569"/>`+T(x0+4,Y(rest)-4,'pokoj (15. perc.)','dim sm');
+    // raw spans found so far
+    let cs=false,cst=0;
+    for(let i=0;i<=ci;i++){if(!cs&&e[i]>=hi){cs=true;cst=i}else if(cs&&e[i]<lo){cs=false;if(phase===0)s+=`<rect x="${X(tt[cst])}" y="${y0}" width="${X(tt[i])-X(tt[cst])}" height="${H}" fill="#ef4444" opacity=".22"/>`}}
+    if(cs&&phase===0)s+=`<rect x="${X(tt[cst])}" y="${y0}" width="${X(tt[ci])-X(tt[cst])}" height="${H}" fill="#22c55e" opacity=".3"/>`;
+    let d='';for(let i=0;i<=ci;i++)d+=(i?'L':'M')+X(tt[i]).toFixed(1)+' '+Y(e[i]).toFixed(1);
+    s+=`<path d="${d}" fill="none" stroke="#60a5fa" stroke-width="1.5"/>`;
+    if(phase===0)s+=`<line x1="${X(tt[ci])}" x2="${X(tt[ci])}" y1="${y0}" y2="${y0+H}" stroke="#fff"/>`;
+    if(phase>=1){merged.forEach(([a,b])=>{const d=tt[b-1]-tt[a],ok=d>=C.MIN&&d<=C.MAX;s+=`<rect x="${X(tt[a])}" y="${y0}" width="${X(tt[b-1])-X(tt[a])}" height="${H}" fill="${ok?'#ef4444':'#64748b'}" opacity="${ok?.3:.25}"/>`+(ok?'':T(X(tt[a]),y0+12,'✕','sm'))})}
+    if(phase>=2){fin.forEach(([a,b],k)=>{const pa=tt[a]-C.PAD,pb=tt[b-1]+C.PAD;s+=`<rect x="${X(Math.max(0,pa))}" y="${y0+H+8}" width="${X(pb)-X(Math.max(0,pa))}" height="14" fill="#3b82f6" opacity=".75" rx="3"/>`+`<rect x="${X(tt[a])}" y="${y0+H+8}" width="${X(tt[b-1])-X(tt[a])}" height="14" fill="#22c55e" rx="3"/>`})}
+    // axis
+    for(let ti=0;ti<=40;ti+=5)s+=T(X(ti),y0+H+(phase>=2?38:16),ti+' s','dim sm','middle');
+    const msg=phase===0?`① skenovanie obálky: štart keď obálka ≥ HI, koniec keď klesne pod LO (hysteréza) – nájdených zatiaľ ${raw.filter(r=>r[1]<=ci).length} úsekov`:phase===1?`② zlievanie úsekov s medzerou &lt; ${sk(C.MERGE,1)} s a vyradenie krátkych (&lt; ${sk(C.MIN,1)} s) a dlhých (&gt; ${sk(C.MAX,0)} s) – šedé sú vyradené`:`③ každý úsek dostane ±${sk(C.PAD,1)} s skutočného pokoja (modrá = klip, zelená = označené gesto): ${fin.length} klipov v prvých 40 s`;
+    s+=T(x0,y0+H+(phase>=2?62:42),msg,'bd sm');
+    s+=T(x0,y0+H+(phase>=2?80:60),'modrá čiara = kalibrovaná priemerná úroveň cez 8 kanálov, vyhladená 0,2 s (reálne dáta)','dim sm');
+    st.innerHTML=svg(900,y0+H+92,s);
+  });
+})();
+
+/* ---------------------------------------------------------------- A11 counts, A12 profiles */
+mkAnim('a11',3.5,(u,t,st)=>{
+  const B=D.dano_counts.before,A=D.dano_counts.after,order=['UP','DOWN','WAVE_RIGHT','FIST','OPEN','THUMB_UP','WAVE_LEFT','REST'],f=ease(clamp((u-.15)/.6,0,1));
+  let s='';order.forEach((g,i)=>{const v=lerp(B[g],A[g],f),y=14+i*30;s+=T(8,y+15,g,'sm bd')+`<rect x="130" y="${y}" width="${v/39*600}" height="20" rx="3" fill="${COL[g]}"/>`+T(130+v/39*600+8,y+15,Math.round(v)+(A[g]!==B[g]&&f>.99?'  (bolo '+B[g]+')':''),'sm')});
+  s+=T(130,262,f<.5?'PRED: UP a DOWN dominujú (po 39), ostatné 6–8':'PO: voľné nahrávky rozrezané → WAVE_RIGHT 30, FIST 24, OPEN 23, THUMB_UP 23','bd sm');
+  st.innerHTML=svg(900,274,s);
+});
+(function(){
+  const pairs=[['WAVE_RIGHT','UP'],['OPEN','DOWN']];let pi=0;
+  const A=mkAnim('a12',6,(u,t,st)=>{
+    const [a,b]=pairs[pi],ma=D.calib.med[a],mb=D.calib.med[b],na=Math.max(...ma),nb=Math.max(...mb);
+    const f=u<.5?ease(u/.5):1-ease((u-.5)/.5);
+    let s='';ma.forEach((v,i)=>{const x=60+i*100,va=v/na,vb=mb[i]/nb,h=lerp(va,vb,f)*170;s+=`<rect x="${x}" y="${200-h}" width="60" height="${h}" fill="${f<.5?COL[a]:COL[b]}" opacity=".9"/>`+`<rect x="${x-3}" y="${200-va*170}" width="3" height="${va*170}" fill="${COL[a]}"/><rect x="${x+60}" y="${200-vb*170}" width="3" height="${vb*170}" fill="${COL[b]}"/>`+T(x+30,218,'CH'+(i+1),'dim sm','middle')});
+    s+=T(10,16,'profil: '+a+' ⇄ '+b,'bd')+`<rect x="10" y="24" width="10" height="10" fill="${COL[a]}"/>`+T(24,33,a,'sm')+`<rect x="130" y="24" width="10" height="10" fill="${COL[b]}"/>`+T(144,33,b,'sm');
+    s+=T(450,240,pairs[pi][0]==='WAVE_RIGHT'?'kosínusová podobnosť profilov podľa zadania: 0,974':'kosínusová podobnosť profilov podľa zadania: 0,785','bd sm','middle');
+    st.innerHTML=svg(900,254,s);
+  });
+  $$('#a12 .ctl button').forEach(b=>b.onclick=()=>{$$('#a12 .ctl button').forEach(x=>x.classList.remove('on'));b.classList.add('on');pi=+b.dataset.p;A.draw()});
+})();
+
+/* ---------------------------------------------------------------- A9 architectures */
+const AP=D.arch_params;
+const mix=(AP.tsmixer-216-392)/2;
+const ARCH={
+ gru:{t:'GRU (nasadené vo V1–V4)',nm:'GRU',note:'Nasadená architektúra. Vrstvy sa V1 → V4 nemenili (4 585 parametrov). Zmenili sa dáta (prechodové okná, 12 kalibrácií) a dekodér za sieťou.',diff:[2],L:[
+  ['in','Vstup: okno T × 8 kanálov','T = 60 vz. @ 60 Hz',0],['pre','Rekalibrácia (affine) → log1p → štandardizácia po kanáloch','scaler je v checkpointe',0],
+  ['rnn','GRU, 1 vrstva, 32 skrytých','T × 32',4032],['pool','Attention pooling: Conv1d 32→1, softmax cez čas; vážený priemer ++ obyčajný priemer','64',33],
+  ['drop','Dropout 0,25','64',0],['fc','Linear 64 → 8','8',520],['out','softmax: 8 pravdepodobností','DOWN FIST OPEN REST THUMB_UP UP WAVE_LEFT WAVE_RIGHT',0]]},
+ cnn_gru:{t:'CNN-GRU',nm:'CNN-GRU',note:'Porovnanie: pred GRU je separabilný konvolučný blok (depthwise k=3 + pointwise + BatchNorm + GELU + Dropout + skip).',diff:[2],L:[
+  ['in','Vstup: okno T × 8 kanálov','T = 60',0],['pre','Rekalibrácia → log1p → štandardizácia','',0],
+  ['conv','SeparableBlock 8→24 (depthwise k3, pointwise, BN, GELU, dropout, skip)','T × 24',512],['rnn','GRU 24→32','T × 32',5568],
+  ['pool','Attention pooling ++ priemer','64',33],['fc','Dropout 0,25 → Linear 64 → 8','8',520],['out','softmax','8',0]]},
+ tcn:{t:'TCN',nm:'TCN',note:'Porovnanie: tri dilatované separabilné bloky (dilatácie 1/2/4) – celé okno, plne paralelné v čase.',diff:[2,3,4],L:[
+  ['in','Vstup: okno T × 8 kanálov','T = 60',0],['pre','Rekalibrácia → log1p → štandardizácia','',0],
+  ['conv','SeparableBlock 8→24, dilatácia 1','T × 24',512],['conv','SeparableBlock 24→32, dilatácia 2','T × 32',1760],['conv','SeparableBlock 32→32, dilatácia 4','T × 32',1248],
+  ['pool','Attention pooling ++ priemer','64',33],['fc','Dropout 0,25 → Linear 64 → 8','8',520],['out','softmax','8',0]]},
+ cnn:{t:'CNN',nm:'CNN',note:'Porovnanie (pôvodná „retired“ základňa): obyčajná 1D konvolučná sieť s globálnym priemerom, bez pozornosti.',diff:[2,3,4],L:[
+  ['in','Vstup: okno T × 8 kanálov','T = 60',0],['pre','Rekalibrácia → log1p → štandardizácia','',0],
+  ['conv','Conv1d 8→32 k5 + BN + ReLU','T × 32',1312+64],['conv','Conv1d 32→64 k5 + BN + ReLU + MaxPool 2','T/2 × 64',10304+128],['conv','Conv1d 64→32 k3 + BN + ReLU','T/2 × 32',6176+64],
+  ['pool','Globálny priemer cez čas','32',0],['fc','Dropout 0,25 → Linear 32 → 8','8',264],['out','softmax','8',0]]},
+ tsmixer:{t:'TSMixer (MLP)',nm:'MLP (TSMixer)',note:'Porovnanie: čisto MLP – žiadna rekurencia ani konvolúcia; mieša sa čas (Linear T→T) a príznaky (24→48→24). Parametre závisia od T.',diff:[2,3,4],L:[
+  ['in','Vstup: okno T × 8 kanálov','T = 60',0],['pre','Rekalibrácia → log1p → štandardizácia','',0],
+  ['fc','Linear 8 → 24 (na každom kroku)','T × 24',216],['mlp','MixerBlock 1: LayerNorm, časové miešanie Linear(T,T)+GELU, LayerNorm, príznaky 24→48→24, rezíduá','T × 24',mix],['mlp','MixerBlock 2 (rovnaký)','T × 24',mix],
+  ['pool','mean ++ max cez čas','48',0],['fc','Dropout 0,25 → Linear 48 → 8','8',392],['out','softmax','8',0]]}
+};
+(function(){
+  const tabs=$('#archtabs');let cur='gru';
+  const A=mkAnim('a9',6,(u,t,st)=>{
+    const a=ARCH[cur],L=a.L,n=L.length,bh=46,gap=14,x0=150,w=560,H=n*(bh+gap)+78;
+    const pos=u*(n+.4),colr={in:'#475569',pre:'#475569',rnn:'#f59e0b',conv:'#3b82f6',mlp:'#a855f7',pool:'#0ea5e9',drop:'#475569',fc:'#10b981',out:'#22c55e'};
+    let s=T(8,16,a.t,'bd');
+    // 8 channel ribbons
+    for(let c=0;c<8;c++){const y=26+c*4;s+=`<path d="M10 ${y} C 60 ${y+Math.sin(t*3+c)*5} 100 ${y} 140 ${y}" stroke="#60a5fa" fill="none" stroke-width="1.6"/>`}
+    s+=T(10,66,'8 kanálov EMG','dim sm');
+    L.forEach((l,i)=>{const y=60+i*(bh+gap),on=pos>=i&&pos<i+1.6,done=pos>=i+1.6;
+      const isd=a.diff.includes(i)&&cur!=='gru',ac=colr[l[0]]||'#475569';
+      s+=`<rect x="${x0}" y="${y}" width="${w}" height="${bh}" rx="9" fill="${on?ac:'#1a2230'}" fill-opacity="${on?.38:1}" stroke="${isd?'#f59e0b':ac}" stroke-width="${on?3:1.5}" ${isd?'stroke-dasharray="6 4"':''}/>`;
+      s+=T(x0+12,y+19,l[1],'sm bd')+T(x0+12,y+37,'tvar: '+(l[2]||'–'),'dim sm');
+      s+=T(x0+w+10,y+27,l[3]?l[3].toLocaleString('sk')+' par.':'0 par.','sm','start',`style="fill:${l[3]?'#fbbf24':'#64748b'}"`);
+      if(i<n-1)s+=`<path d="M${x0+w/2} ${y+bh} v${gap}" stroke="${done?'#22c55e':'#475569'}" stroke-width="2"/>`;
+      if(isd)s+=T(x0-8,y+27,'líši sa','sm','end','style="fill:#fbbf24"');
+      if(cur==='gru'&&i===2)s+=T(x0-8,y+27,'nezmenené V1→V4','sm','end','style="fill:#4ade80"');
+      if(cur==='gru'&&i===1)s+=T(x0-8,y+27,'meníme: dáta + kalibrácie','sm','end','style="fill:#fbbf24"');
+    });
+    const py=60+clamp(pos,0,n-.01)*(bh+gap);s+=`<circle cx="${x0+w/2}" cy="${py}" r="6" fill="#fff"/>`;
+    const tot=L.reduce((s0,l)=>s0+l[3],0);s+=T(x0,H-6,'Spolu parametrov: '+tot.toLocaleString('sk')+(cur==='tcn'||cur==='cnn_gru'||cur==='gru'||cur==='cnn'||cur==='tsmixer'?'  (napočítané z nn_arch: '+AP[cur].toLocaleString('sk')+')':''),'bd sm');
+    st.innerHTML=svg(900,H,s);$('#archnote').textContent=a.note;
+  });
+  Object.keys(ARCH).forEach(k=>{const b=document.createElement('button');b.textContent=ARCH[k].nm;if(k==='gru')b.classList.add('on');b.onclick=()=>{cur=k;$$('#archtabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');A.draw()};tabs.appendChild(b)});
+})();
+const KN={tcn:'TCN',gru:'GRU (nasadené)',cnn_gru:'CNN-GRU',lstm:'LSTM',cnn:'CNN',circ_gru:'circ_gru',chan_transformer:'chan_transformer',inception:'InceptionTime-S',tsmixer:'TSMixer (MLP)'};
+barRows($('#archbars'),Object.keys(AP).map(k=>({lab:KN[k]||k,val:AP[k],color:k==='gru'?COL.nn:'#64748b'})),Math.max(...Object.values(AP)),v=>v.toLocaleString('sk'));
+
+/* ---------------------------------------------------------------- A10 live path */
+mkAnim('a10',14,(u,t,st)=>{
+  const N=[
+   ['Armband (Myo)','~50 Hz, 8 kanálov','MyoAcquisition → ring buffer',20,20,170],
+   ['controller.tick()','každých 150 ms','source.window(cl.window_s)',215,20,170],
+   ['engine.py','MLClassifier / NNClassifier','cl.submit(emg, t) → vlákno / worker',410,20,200],
+   ['LivePredictor (ML)','resample na 60 Hz → kalibrácia','bandpass + level príznaky (50) → soft vote 3 lesov',635,6,255,'ml'],
+   ['NeuralEngine (NN) – alternatíva','resample → T = win_samples','kalibrácia → worker (torch/CUDA) → softmax',635,76,255,'nn'],
+   ['controller._decode','StickyDecoder (HMM)','surové pravdepodobnosti → posterior',410,150,200],
+   ['Gate.feed()','min. istota 0,5','2 stabilné odpovede + 0,15 s',215,150,170],
+   ['_on_stable / fire()','cooldown 0,6 s','rovnaké gesto najskôr po 1,2 s',20,150,170],
+   ['_execute(gesto)','krok v mm / stupňoch','→ robot (alebo simulácia, TARGET auto)',20,238,365]];
+  const order=[0,1,2,3,5,6,7,8],act=Math.floor(u*(order.length-.001)),cl=act>=3?3:0;
+  let s=`<defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6z" fill="#64748b"/></marker></defs>`;
+  const box=(i,on,done)=>{const n=N[i],c=n[6]==='ml'?COL.ml:n[6]==='nn'?COL.nn:'#60a5fa';return `<rect x="${n[3]}" y="${n[4]}" width="${n[5]}" height="${i===3||i===4?62:66}" rx="9" fill="${on?'#1f3a66':'#1a2230'}" stroke="${on?c:(done?'#22c55e':(n[6]?c:'#334155'))}" stroke-width="${on?3:1.6}"/>`+T(n[3]+10,n[4]+21,n[0],'bd')+T(n[3]+10,n[4]+38,n[1],'sm')+T(n[3]+10,n[4]+54,n[2],'dim sm','start','style="font-size:10px"')};
+  const links=[[190,53,215,53],[385,53,410,53],[610,36,635,36],[610,70,635,106]];
+  links.slice(0,4).forEach(l=>s+=`<path d="M${l[0]} ${l[1]} L${l[2]} ${l[3]}" stroke="#64748b" stroke-width="1.6" marker-end="url(#ar2)"/>`);
+  s+=`<path d="M762 68 C762 112 600 120 540 150" fill="none" stroke="${COL.ml}" stroke-width="1.6" marker-end="url(#ar2)"/><path d="M762 138 C720 150 640 170 612 180" fill="none" stroke="${COL.nn}" stroke-width="1.6" marker-end="url(#ar2)"/>`;
+  s+=`<path d="M410 183 L385 183" stroke="#64748b" stroke-width="1.6" marker-end="url(#ar2)"/><path d="M215 183 L190 183" stroke="#64748b" stroke-width="1.6" marker-end="url(#ar2)"/><path d="M105 216 L105 238" stroke="#64748b" stroke-width="1.6" marker-end="url(#ar2)"/>`;
+  N.forEach((n,i)=>{const oi=order.indexOf(i);s+=box(i,i===order[act],oi>=0&&oi<act)});
+  const caps=['Armband posiela EMG ~50 Hz do ring bufferu (akvizičné vlákno; len ono sa dotýka sériového portu).','controller.tick(): každých 150 ms vezme posledných window_s sekúnd signálu.','engine.py odovzdá okno klasifikátoru (ML vo vlákne, NN do worker procesu).','LivePredictor: resample 60 Hz → kalibrácia osoby → bandpass + level príznaky → soft vote lesov; vráti surové pravdepodobnosti (NN robí to isté svojou cestou, nikdy sa neprehlasujú spolu).','_decode(): StickyDecoder spracuje surové pravdepodobnosti (HMM posterior) – jedno zlé okno nepreklopí odpoveď.','Gate.feed(): iba ak istota ≥ 0,5, 2 stabilné odpovede a 0,15 s potvrdenie → gesto „platí“.','fire(): cooldown 0,6 s, opakovanie každých 1,2 s pri držaní.','_execute(): krok ramena; v režime TARGET auto sa simulácia hýbe vždy, skutočný robot iba ak je pripojený.'];
+  const cap='▶ '+caps[act],cut=cap.length>118?cap.lastIndexOf(' ',118):cap.length;
+  s+=T(20,336,cap.slice(0,cut),'sm','start','style="fill:#fbbf24"')+T(20,353,cap.slice(cut).trim(),'sm','start','style="fill:#fbbf24"');
+  // packet
+  const pts=order.map(i=>[N[i][3]+N[i][5]/2,N[i][4]+30]),a=Math.min(act,pts.length-1),b=Math.min(a+1,pts.length-1),fr=u*(order.length-.001)-act;
+  s+=`<circle cx="${lerp(pts[a][0],pts[b][0],fr)}" cy="${lerp(pts[a][1],pts[b][1],fr)}" r="7" fill="#fbbf24"/>`;
+  st.innerHTML=svg(900,364,s);
+});
+</script>
+</body></html>

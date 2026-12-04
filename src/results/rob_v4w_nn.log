@@ -1,0 +1,9 @@
+16:49:34 ROB_CONTROL_V4W: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+16:49:34 46 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T10:49, 11-09T13:15, 11-11T12:22, 11-25T19:13, 11-25T21:07, 12-02T12:53, 12-03T23:51, 12-04T00:39, 12-04T01:17, 12-04T16:30
+16:49:34 held out (never trained on): -
+16:49:34 [ROB_CONTROL_V4W-nn-gru] fitting on the GPU, 150 epochs ...
+[warn] could not load C:\Users\danie\OneDrive\Počítač\EMG\src\datasets\Dano\adaptation_signal.npz: 'emg is not a file in the archive'
+16:49:36 stream windows: 17323 {'DOWN': 1329, 'FIST': 1411, 'OPEN': 1757, 'REST': 7278, 'THUMB_UP': 1337, 'UP': 1219, 'WAVE_LEFT': 1329, 'WAVE_RIGHT': 1663}
+16:49:39 NN windows 151603, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+17:20:55 [ROB_CONTROL_V4W-nn-gru] saved (31m20s)
+17:20:55 done
