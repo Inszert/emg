@@ -95,19 +95,20 @@ PREDICTION_TIMEOUT_S = 2.0  # no fresh answer for this long -> REST (robot holds
 #   "home":     True = go back to START_POSE
 GESTURE_ACTIONS = {
     "REST":       {},
-    "WAVE_LEFT":  {"base_deg": +15},
-    "WAVE_RIGHT": {"base_deg": -15},
-    "THUMB_UP":   {"z_mm": +20},
-    "FIST":       {"z_mm": -20},
-    "OPEN":       {"grip": "toggle"},
-    # Arm forward / back (reach). BUTTON ONLY for now - see BUTTON_ONLY below.
+    # base turn (+ = left)
+    "WAVE_LEFT":  {"base_deg": +15},      # left
+    "WAVE_RIGHT": {"base_deg": -15},      # right
+    # height
+    "UP":         {"z_mm": +20},          # up
+    "DOWN":       {"z_mm": -20},          # down
+    # reach (changed 2026-12-04: FIST = forward, THUMB_UP = back)
+    "FIST":       {"reach_mm": +20},      # forward
+    "THUMB_UP":   {"reach_mm": -20},      # back
+    # gripper
+    "OPEN":       {"grip": "toggle"},     # open / close
+    # Test buttons only (BUTTON_ONLY below): the same reach steps, not trained gestures.
     "ARM_FORWARD": {"reach_mm": +20},
     "ARM_BACK":    {"reach_mm": -20},
-    # Trained on the armband (ROB_CONTROL_V1 models, 2026-12-03) - NOT button only:
-    # (POINT / FINGERS_IN_HLAFWAY were renamed UP / DOWN on 2026-12-04 and are being
-    #  re-recorded; the models must be retrained before these two answer.)
-    "UP":   {"reach_mm": +20},   # arm forward
-    "DOWN": {"reach_mm": -20},   # arm back
 }
 # Gestures that only the TEST GESTURE buttons may run. The classifier / net has not been
 # trained on them yet, and even if it ever answered one, it would NOT move the robot.
@@ -133,8 +134,8 @@ START_POSE = {"base_deg": 0.0, "reach_mm": 230.0, "z_mm": 40.0}   # picture only
 # Widened 2026-12-02 to the real range, then pulled in by ONE move step on every side for
 # safety (so one more gesture past the edge can never reach the true limit):
 #   hard range (verified on the robot)   base +-135 deg, reach 150..310 mm, z -100..160 mm
-#   one step                             base 15 deg (WAVE), reach 20 mm (no gesture; z's step),
-#                                        z 20 mm (THUMB_UP / FIST)
+#   one step                             base 15 deg (WAVE), reach 20 mm (FIST / THUMB_UP),
+#                                        z 20 mm (UP / DOWN)
 # The real boundary of the reachable space is JOINT_LIMITS (ArmModel.joint_problems); this
 # box only has to lie inside it. (Reach tops out near 305 mm: powered tests alarmed at 316-330.)
 LIMITS = {"base_deg": (-120.0, 120.0),
@@ -144,7 +145,13 @@ LIMITS = {"base_deg": (-120.0, 120.0),
 # =============================================================================
 # 5. WHAT IS MOVED
 # =============================================================================
-TARGET = "real"   # "simulation" = the arm picture in the window only
+TARGET = "auto"   # "auto"       = DEFAULT: the arm picture ALWAYS runs (gestures move it);
+                        #                the real Magician is driven only while it is connected
+                        #                (tried at start and again every AUTO_RECONNECT_S seconds).
+                        #                Nothing the picture did while the robot was away is ever
+                        #                sent to it: on connect the picture adopts the REAL pose,
+                        #                and the robot still moves only after you press ACTIONS.
+                        # "simulation" = the arm picture in the window only
                         # "real"       = the real Magician (via the 32-bit helper)
                         # "both"       = picture AND robot
 
@@ -157,6 +164,7 @@ SIM_SPEED = {"base_deg_s": 70.0, "mm_s": 90.0}      # how fast the picture moves
 # =============================================================================
 # 6. THE REAL ROBOT  (second Python, 32-bit, because Dobot's DLL is 32-bit)
 # =============================================================================
+AUTO_RECONNECT_S = 20          # TARGET "auto": retry the robot this often while it is not connected
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 9760
 BRIDGE_AUTOSTART = True         # start robot_control\bridge32.py for you

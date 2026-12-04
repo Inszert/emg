@@ -7,7 +7,7 @@ import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QPlainTextEdit, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget,
                                QHeaderView, QAbstractItemView, QSizePolicy)
@@ -21,6 +21,22 @@ PALETTE = {"REST": "#6b7280", "FIST": "#ef4444", "OPEN": "#22c55e",
            "THUMB_UP": "#f59e0b", "WAVE_LEFT": "#3b82f6",
            "WAVE_RIGHT": "#a855f7", "UP": "#14b8a6",
            "DOWN": "#ec4899"}
+
+
+def action_words(a):
+    """What an action does, in words: 'forward', 'up', 'left', 'open / close' ..."""
+    bits = []
+    if a.get("base_deg"):
+        bits.append("left" if a["base_deg"] > 0 else "right")
+    if a.get("z_mm"):
+        bits.append("up" if a["z_mm"] > 0 else "down")
+    if a.get("reach_mm"):
+        bits.append("forward" if a["reach_mm"] > 0 else "back")
+    if a.get("grip"):
+        bits.append({"toggle": "open / close"}.get(a["grip"], a["grip"]))
+    if a.get("home"):
+        bits.append("home")
+    return " + ".join(bits)
 
 
 def colour(label):
@@ -269,14 +285,18 @@ class MainWindow(QWidget):
         left.addWidget(box)
 
         box, lay = _card("TEST GESTURE  (runs the gesture's action - no armband needed)")
-        grow = QHBoxLayout()
+        grow = QGridLayout()
+        n_btn = 0
         for g, a in rc.GESTURE_ACTIONS.items():
             if not a:
                 continue
-            b = QPushButton(g)
+            b = QPushButton(f"{g}\n{action_words(a)}")
+            b.setToolTip(f"{g}: {action_words(a)}  -  runs exactly what the armband would do")
+            b.setMinimumHeight(46)
             b.setStyleSheet(f"background:{colour(g).darker(220).name()};")
             b.clicked.connect(lambda _c=False, g=g: ctl.trigger(g))
-            grow.addWidget(b)
+            grow.addWidget(b, n_btn // 5, n_btn % 5)
+            n_btn += 1
         lay.addLayout(grow)
         left.addWidget(box)
 
@@ -406,7 +426,7 @@ class MainWindow(QWidget):
             if a.get("z_mm"): bits.append(f"z {a['z_mm']:+g} mm")
             if a.get("grip"): bits.append("gripper " + a["grip"])
             if a.get("home"): bits.append("home")
-            lines.append(f"{g}: " + ", ".join(bits)
+            lines.append(f"{g} ({action_words(a)}): " + ", ".join(bits)
                          + ("   (button only)" if g in getattr(rc, "BUTTON_ONLY", ()) else ""))
         rep = f"repeat every {rc.REPEAT_S:g} s" if rc.REPEAT_S else "once per gesture"
         lines.append(f"cooldown {rc.COOLDOWN_S:g} s, same gesture again after "

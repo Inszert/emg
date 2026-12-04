@@ -34,7 +34,7 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", choices=["myo", "replay", "manual"])
     ap.add_argument("--classifier", choices=["ml", "nn"])
-    ap.add_argument("--target", choices=["simulation", "real", "both"])
+    ap.add_argument("--target", choices=["auto", "simulation", "real", "both"])
     ap.add_argument("--person")
     ap.add_argument("--list-models", action="store_true")
     ap.add_argument("--no-gui", action="store_true")

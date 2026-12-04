@@ -50,7 +50,7 @@ class Controller:
         self.link = RobotLink(rc)
         self.calib = Calibrator(rc, self.cfg, self.source, self.classifier)
         self._calib_auto = bool(rc.CALIBRATE_AT_START)
-        want_robot = rc.TARGET in ("real", "both")
+        want_robot = rc.TARGET in ("real", "both", "auto")
         self.use_robot = want_robot
         en = rc.ACTIONS_ENABLED_AT_START
         self.enabled = (not want_robot) if en is None else bool(en)
@@ -294,6 +294,7 @@ class Controller:
         if ready and not self.ready:
             self.ready = True
             self.model_text = cl.description or self.model_text
+        self._auto_link(now)
         self._sync_from_robot()
         # the picture follows the REAL arm while the link is live (also during homing)
         self.arm.live = bool(self.use_robot and self.link.fresh)
@@ -373,6 +374,28 @@ class Controller:
         except OSError:
             self.rc.LOG_PREDICTIONS = False
 
+    @property
+    def sim_only(self):
+        """TARGET "auto" and no robot connected: the picture runs on its own. Nothing
+        it does here reaches the robot (_push_pose needs `enabled`, which needs a
+        connected, synced link), and on connect it adopts the REAL pose."""
+        return self.rc.TARGET == "auto" and self.link.state != "connected"
+
+    def _auto_link(self, now):
+        """TARGET "auto": keep the picture honest and (re)try the robot now and then."""
+        if self.rc.TARGET != "auto":
+            return
+        if self.link.state != "connected":
+            self.synced = False            # the next connection adopts the robot's pose
+            self.sync_note = ""
+            wait = float(getattr(self.rc, "AUTO_RECONNECT_S", 20.0))
+            if (self.link.state == "error" and not self._reconnecting["robot"]
+                    and now - getattr(self, "_auto_t", 0.0) >= wait):
+                self._auto_t = now
+                self.reconnect_robot()
+        else:
+            self._auto_t = now
+
     def _conf(self):
         return float(self.last.confidence) if self.last else 0.0
 
@@ -392,11 +415,13 @@ class Controller:
 
     def _execute(self, label, manual=False):
         action = self.rc.GESTURE_ACTIONS.get(label) or {}
-        if not self.enabled:
+        if not self.enabled and not self.sim_only:
             text = "actions OFF - not executed"
         else:
             text = self.arm.apply(action)
-            self._push_pose(force=True)
+            if self.sim_only:
+                text += "  (simulation - robot not connected)"
+            self._push_pose(force=True)       # no-op unless the robot is armed
         if self._row is not None and self._row["label"] == label \
                 and self._row["action"] in ("waiting...", "(button) ..."):
             self._row["action"] = text
@@ -449,6 +474,9 @@ class Controller:
             return "off", "SIMULATION ONLY - no robot connected"
         l = self.link
         if l.state != "connected":
+            if self.rc.TARGET == "auto":
+                return "off", (f"SIMULATION - robot not connected ({l.state}); it is used "
+                               "automatically as soon as it connects")
             return "stale", f"ROBOT NOT CONNECTED ({l.state}) - the picture is only the target"
         if not l.fresh:
             return "stale", "NO LIVE DATA from the robot - the picture may be out of date"

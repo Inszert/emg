@@ -26,7 +26,7 @@ Files: `emg_app/config.py` (`ONLY_GESTURE`), `emg_app/sequence.py` (`build_plan`
 
 ## 3. Robot mapping
 
-`robot_control/robot_config.py` `GESTURE_ACTIONS`: **`UP` = `reach_mm +20` (arm forward), `DOWN` = `reach_mm -20` (arm back)**. Not in `BUTTON_ONLY`, so the armband drives them. `ARM_FORWARD` / `ARM_BACK` test buttons are kept. Colours in `robot_control/gui.py`. The old POINT / FINGERS keys were removed, so the V1 models (which still answer those names) move nothing.
+`robot_control/robot_config.py` `GESTURE_ACTIONS` (as of 2026-12-04, final): **`UP` = `z_mm +20` (up), `DOWN` = `z_mm -20` (down), `FIST` = `reach_mm +20` (forward), `THUMB_UP` = `reach_mm -20` (back), `WAVE_LEFT` = base +15 (left), `WAVE_RIGHT` = base -15 (right), `OPEN` = grip toggle (open/close)**. UP/DOWN were first mapped to reach (forward/back) and swapped with FIST/THUMB_UP on request. `ARM_FORWARD` / `ARM_BACK` test buttons are kept. Colours in `robot_control/gui.py`. The old POINT / FINGERS keys were removed, so the V1 models (which still answer those names) move nothing.
 
 ## 4. Findings
 
