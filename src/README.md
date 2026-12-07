@@ -322,8 +322,19 @@ python robot_control\run_robot_control.py --source manual  # no armband: TEST GE
 - **Smooth mode**: the arm moves while a gesture is held and stops when it ends.
 - **The real robot** is reached through a small 32-bit helper (`bridge32.py`, Dobot's DLL is
   32-bit); the Dobot and the armband dongle are found on whichever COM port they are on.
-- Safety: nothing moves the real robot until ACTIONS is switched on; limits and joint limits
-  are enforced and STOP aborts the queue.
+- **Models**: `ROB_CONTROL_V1 … V4` in `models/zoo/` (three ML forests + a small GRU), trained
+  with REST↔gesture transitions; an HMM decoder and a gate turn the answers into "the gesture
+  now". Currently selected: `ROB_CONTROL_V4-nn-gru`. They are fitted on four people and are
+  **not** cross-validated across people ([models](robot_control/README.md#models)).
+- **Calibration**: the guided per-wearer calibration V1 (one take per gesture) or V2 (each gesture
+  several times, fitted against the classifier, with a gate that falls back to V1), and a red alert
+  when the band sits mirrored or rotated ([calibration](robot_control/README.md#calibration)).
+- Safety: nothing moves the real robot until ACTIONS is switched on. Three nested limits (target
+  box, joint limits, a clamp inside the helper) were measured on the real arm; a move that needs a
+  joint past its limit is refused, and STOP aborts the queue
+  ([limits and safety](robot_control/README.md#limits-and-safety)).
+- Setup for the real robot (a 32-bit Python, Dobot's SDK folder, the settings to change):
+  [setup](robot_control/README.md#setup).
 
 ![A cube picked up with the suction](../doc/images/robot_sim_pick.png)
 

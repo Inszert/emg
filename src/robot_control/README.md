@@ -1,55 +1,115 @@
 # robot_control — gestures from the armband move a Dobot Magician
 
-Recognised EMG gestures (the same models and the same signal path as the recorder)
-drive a **Dobot Magician** with a suction cup, and a **3D simulation** of the arm that
-always runs, so the whole thing can be developed, shown and tested with no robot and
-no armband.
+Recognised EMG gestures (the same models and the same signal path as the recorder) drive a
+**Dobot Magician** with a suction cup, and a **3D simulation** of the arm that always runs, so
+the whole thing can be developed, shown and tested with no robot and no armband.
 
 ![The robot-control window in simulation](../../doc/images/robot_main.png)
 
-*The window in pure simulation (`SOURCE = "manual"`): TEST GESTURE buttons, the 3D arm,
-a saved recording ("PICK AND PLACE") and the gesture history. Regenerate this and the
-two pictures below with `python tools/make_robot_screens.py`.*
+*The window in pure simulation (`SOURCE = "manual"`): TEST GESTURE buttons, the 3D arm, a saved
+recording ("PICK AND PLACE") and the gesture history. Regenerate this and the pictures below with
+`python tools/make_robot_screens.py`.*
+
+> **Status, honestly.** Everything here has been run in simulation and against the helper's
+> `--simulate` mode. The real robot was driven in earlier sessions (limits, corners, live control),
+> but the newest pieces — models V3/V4, calibration V2, smooth mode on the real arm, recordings
+> played on the real arm — have **not** been verified on hardware. Details in
+> [What is and is not verified](#what-is-and-is-not-verified).
 
 ---
 
 ## Contents
 
-- [Quick start](#quick-start)
-- [How a gesture becomes a move](#how-a-gesture-becomes-a-move)
-- [The window](#the-window)
-- [The simulation](#the-simulation)
-- [Recordings](#recordings)
-- [Smooth mode](#smooth-mode)
-- [Calibration and models](#calibration-and-models)
-- [The real robot](#the-real-robot)
-- [Settings](#settings)
-- [Files](#files)
-- [Tests](#tests)
-- [Further reading](#further-reading)
+1. [Setup](#setup)
+2. [Run it](#run-it)
+3. [How a gesture becomes a move](#how-a-gesture-becomes-a-move)
+4. [Gestures and actions](#gestures-and-actions)
+5. [The window](#the-window)
+6. [Calibration](#calibration)
+7. [Models](#models)
+8. [Limits and safety](#limits-and-safety)
+9. [The simulation](#the-simulation)
+10. [Recordings](#recordings)
+11. [Smooth mode](#smooth-mode)
+12. [The real robot](#the-real-robot)
+13. [Settings reference](#settings-reference)
+14. [Files and what gets written](#files-and-what-gets-written)
+15. [Tests and tools](#tests-and-tools)
+16. [What is and is not verified](#what-is-and-is-not-verified)
+17. [Further reading](#further-reading)
 
 ---
 
-## Quick start
+## Setup
 
-Run everything from `src/`.
+Everything is run from `src/`. Windows is the supported platform.
+
+### 1. The application (64-bit Python)
 
 ```powershell
-python robot_control\run_robot_control.py                     # armband + saved models, TARGET auto
-python robot_control\run_robot_control.py --source manual     # no armband: TEST GESTURE buttons only
-python robot_control\run_robot_control.py --source replay     # play recordings from datasets/ instead
-python robot_control\run_robot_control.py --classifier ml     # scikit-learn models (no torch)
-python robot_control\run_robot_control.py --list-models       # what can be selected
-python robot_control\run_robot_control.py --no-gui --duration 20   # text only
+python -m pip install -r requirements.txt      # pyserial, psutil, numpy, PySide6, pyqtgraph, and the optional extras listed in it
 ```
 
-`SOURCE`, `CLASSIFIER` and `TARGET` live in `robot_config.py`; the flags override them for
-one run. The window starts full screen: `F11` / `Esc` toggles it, and the **EXIT** button
-(top right) closes the application.
+The neural net needs `torch` (CUDA build, installed separately, see `../doc/install_windows.md`); the ML
+models need only scikit-learn. With `--classifier ml` torch is not needed. The armband needs the Bluegiga
+BLED112 dongle; **close the EMG recorder first**, only one process may hold its COM port.
 
-`TARGET = "auto"` (the default): the simulation **always** runs, and the real robot is
-used as well when it is connected and ACTIONS is on. With nothing plugged in the app just
-shows `SIMULATION ONLY` and everything still works.
+### 2. The real robot (only if you drive one)
+
+1. **A 32-bit Python 3** (Dobot's `DobotDll.dll` is 32-bit). It needs **no packages**. Install "Python 3.13
+   (32-bit)" from python.org; `py -0p` lists the installed interpreters.
+2. **Dobot's Python SDK folder**: the one that contains `DobotDllType.py`, `DobotDll.dll` and the Qt DLLs
+   (the `example_files` folder from Dobot's download).
+3. In `robot_config.py` (section 6) set:
+
+   | Setting | Meaning |
+   |---|---|
+   | `BRIDGE_PYTHON32` | full path to the 32-bit `python.exe` |
+   | `DOBOT_SDK_DIR` | the SDK folder from step 2 |
+   | `BRIDGE_SERIAL` | `""` (recommended): find the Dobot on whatever COM port it is on. A port such as `"COM5"` is only tried *first* |
+   | `END_EFFECTOR` | `"suction"` (this robot), `"gripper"` or `"none"` |
+   | `BRIDGE_SPEED_PERCENT` | robot speed ratio 1-100, **start low** (default 10) |
+
+4. **Close DobotStudio / DobotLab / DobotLink**: they hold the robot's port ("port occupied").
+5. First contact: run `robot_check.py` (32-bit Python), a step-by-step check that asks before anything moves
+   and never goes above 10 % speed (see [Tests and tools](#tests-and-tools)). Then start the app with
+   `--source manual`, hand near the power switch.
+
+COM ports are **found, not configured**: the Dobot is searched on every port, the armband dongle by its USB id
+(`MYO_PORT = None`). A stale configured port falls back to the search.
+
+---
+
+## Run it
+
+```powershell
+python robot_control\run_robot_control.py                       # armband + saved models, TARGET auto
+python robot_control\run_robot_control.py --source manual       # no armband: TEST GESTURE buttons only
+python robot_control\run_robot_control.py --source replay       # play recordings from datasets/ instead
+python robot_control\run_robot_control.py --classifier ml       # scikit-learn models (no torch)
+python robot_control\run_robot_control.py --target simulation   # picture only, never the robot
+python robot_control\run_robot_control.py --person Dano         # whose calibration.json to use
+python robot_control\run_robot_control.py --list-models         # what can be selected
+python robot_control\run_robot_control.py --no-gui --duration 20  # text only
+```
+
+The window starts full screen; `F11` / `Esc` toggles it and the **EXIT** button (top right) closes the
+application. If the armband mode cannot start (no model, no calibration), the app falls back to buttons only
+and says why.
+
+| Setting | Values | Meaning |
+|---|---|---|
+| `SOURCE` | `myo` / `replay` / `manual` | the real armband / recordings played in real time / no armband and no classifier |
+| `CLASSIFIER` | `nn` / `ml` | the neural net (starts its own torch worker process) / scikit-learn models |
+| `TARGET` | `auto` (default) / `simulation` / `real` / `both` | see below |
+
+`TARGET = "auto"`: the simulation **always** runs, and the real robot is used as well while it is connected
+(retried every `AUTO_RECONNECT_S` = 20 s). Nothing the picture did while the robot was away is ever sent to
+it: on connect the picture adopts the **real pose**, and the robot still moves only after you press ACTIONS.
+With nothing plugged in the app shows `SIMULATION ONLY` and everything still works.
+
+Flags override the config for one run. `ACTIONS_ENABLED_AT_START = None` means actions start ON for pure
+simulation and OFF when a robot is involved.
 
 ---
 
@@ -60,7 +120,7 @@ flowchart LR
     A[Myo armband] --> B[emg_app<br/>acquisition, calibration,<br/>features]
     B --> C[ML vote or<br/>neural net]
     C --> D[HMM decoder<br/>StickyDecoder]
-    D --> E[Gate<br/>stable, confirm,<br/>cooldown, repeat]
+    D --> E[Gate<br/>confidence, stable,<br/>confirm, cooldown, repeat]
     E --> F[Controller<br/>GESTURE_ACTIONS]
     F --> G[ArmModel<br/>target pose + limits]
     G --> H[3D simulation]
@@ -69,21 +129,50 @@ flowchart LR
     J --> K[DobotDllType<br/>real Dobot]
 ```
 
-The signal part is **not** re-implemented: `engine.py` reuses `emg_app` (the armband driver,
-the wearer's calibration, filtering, resampling, features, `LivePredictor` / `NeuralEngine`).
+The signal part is **not** re-implemented: `engine.py` reuses `emg_app` (the armband driver, the wearer's
+calibration, filtering, resampling, features, `LivePredictor` / `NeuralEngine`).
 
-| Step | What it does | Where |
+### Decoder (`DECODER = "hmm"`)
+
+A sticky HMM (`engine.StickyDecoder`) filters the classifier's raw per-window probabilities before the gate. It
+replaced the old moving average of 5 answers (`DECODER = "legacy"`; switch live with the **DECODER** button).
+Why: models were never trained on the REST↔gesture transition windows, so each switch produced a late answer and
+short phantom gestures.
+
+| Parameter | Default | Meaning |
 |---|---|---|
-| Classifier | one answer per window: the ML soft vote or the GRU net | `engine.py` |
-| Decoder | an HMM that keeps the current gesture "sticky": fewer phantom gestures and a faster switch than the old moving average of 5 answers (switch with the **DECODER** button) | `engine.py` (`StickyDecoder`) |
-| Gate | a gesture counts only when it is confident, stable for a few answers and held a moment; then a cooldown, a "same gesture again" wait, and an optional repeat while held | `engine.py` (`Gate`) |
-| Controller | turns the confirmed gesture into an action; owns recordings, smooth mode, homing | `controller.py` |
-| Arm model | the target pose in base angle / reach / height, with the allowed box and joint limits | `arm.py` |
+| `HMM_STAY` | 0.95 | a gesture continues (per answer) |
+| `HMM_TO_REST` | 0.25 | falls back to REST (cheap: the robot stops repeating promptly) |
+| `HMM_SWITCH` | 0.01 | jumps straight to *another* gesture (expensive: no phantoms) |
+| `HMM_REST_STAY` | 0.93 | REST continues |
 
-### Gestures and their actions
+Measured offline (held-out, 54 events, `tools/live_sim.py`), legacy → HMM: median onset→answer latency
+**1.58 s → 0.89 s** (0.68 s with the "fast" gate), a wrong gesture shown on the way in **0.26 s → 0.01 s**,
+hit rate **83 % → 94 %**. These are offline numbers, not live ones.
 
-Defined in `GESTURE_ACTIONS` in `robot_config.py`. The size of each step is edited in the
-SETTINGS window (saved in `robot_settings.json`).
+### Gate (when a recognised gesture counts)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MIN_CONFIDENCE` | 0.5 | below this the answer counts as REST |
+| `STABLE_PREDICTIONS` | 2 | the same gesture this many answers in a row |
+| `CONFIRM_S` | 0.15 s | ...and above the confidence limit for at least this long (the longer rule decides) |
+| `COOLDOWN_S` | 0.8 s | minimum wait after *any* action |
+| `SAME_GESTURE_WAIT_S` | 2.0 s | the *same* gesture may count again only this long after it last counted |
+| `REPEAT_S` | 1.2 s | a held gesture repeats its step this often (`0`/`None` = once) |
+| `PREDICTION_TIMEOUT_S` | 2.0 s | no fresh answer for this long → REST (the robot holds) |
+| `INTERVAL_MS` | `None` | how often the classifier runs (`None` = the EMG app's own 150 ms) |
+
+"Fast" profile: `STABLE_PREDICTIONS = 1`, `CONFIRM_S = 0.0` (about 0.2 s quicker, least tolerant of a noisy
+band). With the legacy decoder use `MIN_CONFIDENCE 0.65`, `STABLE_PREDICTIONS 3`, `CONFIRM_S 0.3`. All of these
+are editable in SETTINGS and saved to `robot_settings.json`, which overrides the defaults above (on this machine
+`COOLDOWN_S` is 0.6 and `SAME_GESTURE_WAIT_S` 1.2).
+
+---
+
+## Gestures and actions
+
+Defined in `GESTURE_ACTIONS` in `robot_config.py`; the step sizes are edited in SETTINGS.
 
 | Gesture | Action | Default step |
 |---|---|---|
@@ -96,24 +185,178 @@ SETTINGS window (saved in `robot_settings.json`).
 | `OPEN` | toggle the suction / gripper | — |
 | `REST` | nothing | — |
 
+An action may contain `base_deg`, `reach_mm`, `z_mm`, `grip` (`"toggle"`, `"open"`, `"close"`) or `home`.
+`BUTTON_ONLY` lists gestures that only the TEST buttons may run (none now).
+
+The target is **cylindrical**: base angle, reach and height. The real robot is sent the Cartesian point
+(x, y, z). `UP` / `DOWN` exist for **one wearer only** (Dano), see [Models](#models).
+
 ---
 
 ## The window
 
-Two button rows at the top, so nothing runs off a smaller screen:
+Two rows of buttons at the top, so nothing runs off a smaller screen:
 
-- **Row 1:** `RECOGNITION` on/off, `ACTIONS` (the master switch that lets anything move the
-  real robot), the reconnect buttons when something is missing, `NORMAL SIZE` / `FULL SCREEN`
-  and `EXIT`. With a robot connected also `STOP`, `HOME ROBOT`, `READ POSE`, `CLEAR ALARM`.
-- **Row 2:** `SETTINGS`, `MODELS`, `DECODER`, `SMOOTH`, `CALIBRATE`, `HOME` (the drawn arm),
-  `CLEAR HISTORY`.
+- **Row 1:** `RECOGNITION` on/off, `ACTIONS` (the master switch that lets anything move the real robot),
+  the reconnect buttons when something is missing, `NORMAL SIZE` / `FULL SCREEN` and `EXIT`. With a robot
+  connected also `STOP`, `HOME ROBOT`, `READ POSE`, `CLEAR ALARM`.
+- **Row 2:** `SETTINGS`, `MODELS`, `DECODER`, `SMOOTH`, `CALIBRATE`, `HOME` (the drawn arm), `CLEAR HISTORY`.
 
-Below: the classifier decision and recent answers, the **TEST GESTURE** buttons (they run
-the same action a gesture would, with no armband needed), the **RECORDINGS** card, the 3D
-arm with its scene controls, the action rules and the gesture history with a log.
+Below: the classifier decision and recent answers (a colour strip), the **TEST GESTURE** buttons (they run the
+same action a gesture would, with no armband needed), the **RECORDINGS** card, the 3D arm with its scene
+controls, the action rules and the gesture history with a log. The status lines at the top are single, elided
+lines (full text in the tooltip), so a missing armband or robot never distorts the layout.
 
-The status lines at the top are single, elided lines (full text in the tooltip), so a
-missing armband or robot never distorts the layout.
+What the robot buttons do:
+
+| Button | Effect |
+|---|---|
+| `ACTIONS` | enables / disables moving the real robot. Switched off automatically on a robot alarm |
+| `STOP` | aborts the robot's queue now and switches actions off |
+| `HOME ROBOT` | runs the robot's homing routine (**the arm moves**), actions off until it has homed. With no robot connected the simulated arm just goes to `START_POSE` |
+| `READ POSE` | re-reads the robot's real pose into the target (after moving it by hand or homing) |
+| `CLEAR ALARM` | clears the robot's alarm state |
+| `HOME` | the drawn arm goes to `START_POSE` (picture only) |
+
+---
+
+## Calibration
+
+**CALIBRATE** opens the guided per-wearer calibration (same idea as the recorder's: a per-wearer map that makes
+the same effort look the same on anybody). It saves `datasets/<person>/calibration.json` (the previous one stays
+in `calibration_log.jsonl`) and the classifier switches to it at once. A model trained with `affine`
+calibration **requires** the wearer to calibrate, otherwise the classifier refuses rather than answering on the
+wrong scale.
+
+**The last saved calibration is used by default after a restart**, so the armband can stay on the arm. The
+window shows how old it is and asks you to press CALIBRATE if you put the band on again.
+
+| | V1 (default) | V2 (supervised) |
+|---|---|---|
+| Procedure | REST, then **one** take per gesture | REST, then every gesture `CALIBRATION_V2_REPS` times (3, up to 5), interleaved |
+| Fit | per channel: the loudest 95th percentile over the gestures | robust steady levels matched to the training templates, then a refinement against the classifier in use (coordinate descent on per-channel log-gains, penalty 0.01, clamped to 0.5-2×); ~20-40 s in a background thread |
+| Safety net | each take is judged as it lands (contrast ≥ 2× over rest, level ≥ 60 counts) and can be redone | a **leave-one-hold-out gate**: if V2 does not beat V1 on held-out holds, V1's result is used |
+| Output | `calibration.json` | the same record shape, plus `calibration_v2_report.json` |
+
+Pick the version in the dialog (a drop-down plus the number of repetitions). Defaults in `emg_app/config.py`:
+`CALIBRATION_V2_REPS = 3`, `CALIBRATION_V2_HOLD_SECONDS = 3.0`, `CALIBRATION_V2_SECONDS = 20.0`,
+`CALIBRATION_VERSION_DEFAULT = 1`. Code: `calibrator.py` here, the maths in `emg_app/calibration_v2.py`.
+
+**Benchmark** (`tools/calib_v2_bench.py`, leave-one-person-out models, 3 people, k holds per gesture):
+
+| k | V1 | V2 |
+|---|---|---|
+| 3 | 75.9 % | 83.4 % |
+| 5 | 82.2 % | 90.1 % |
+
+V2 did **not** help the hardest wearer (Barbora). Step-by-step on real signals:
+`../../doc/ROBOT_CONTROL_CALIBRATION_V2_VISUAL.html`.
+
+**Band-orientation alert.** After every take the calibration compares the wearer's profile with the training
+profile under all 16 rotations/mirrors of the 8-pod ring (`emg_app/band_check.py`). If the band sits mirrored or
+rotated against how the data was recorded, a **red banner** says so. This is advice only, it never blocks a
+save, and **no channel remap exists** (the 2026-12-04 "left/right swapped" live problem was a band worn
+mirrored, not a model fault). Calibration cannot fix it: it rescales channels, it does not move them.
+
+---
+
+## Models
+
+Which model decides: **MODELS** (any ML or NN entry of the model zoo, several of one family are soft-voted;
+"save as default" writes `robot_control/selection.json`). `USE_SAVED_SELECTION = True` makes that saved choice
+win over `CLASSIFIER` / `ML_MODELS` / `NN_MODELS` in the config. **Currently selected: `ROB_CONTROL_V4-nn-gru`.**
+
+The robot models are `ROB_CONTROL_V1 … V4` in `src/models/zoo/`. Each version has three ML forests (`rf-500-leaf3`, `rf-500`,
+`et-500-leaf3`, soft-voted when several are selected) and one NN: a single-layer GRU with attention pooling.
+
+| Version | What it added |
+|---|---|
+| V1 | the first robot models: 3 ML forests + GRU, 232 recordings, gestures `POINT` / `FINGERS_IN_HLAFWAY` |
+| V2 | those two renamed **UP / DOWN** and re-recorded (Dano only); Dano's windows repeated under 16 of his real calibration sweeps so the model learns what does not change; 246 recordings |
+| V3 | **transitions**: training on stitched streams REST + clip + REST so the model has seen the REST↔gesture windows; the StickyDecoder; window 0.7 s |
+| V4 | V3 + 70 clips cut automatically from the free takes (`tools/cut_takes.py`: FIST 17, OPEN 16, THUMB_UP 15, WAVE_RIGHT 22) to cut the NN's WAVE_RIGHT↔UP and OPEN↔DOWN confusions |
+| V4W | the NN retrained with the correct 0.7 s window (see below); not yet measured |
+
+**The V4 neural net** (`ROB_CONTROL_V4-nn-gru`): 4 585 parameters (24 KB), 8 gestures (`DOWN FIST OPEN REST
+THUMB_UP UP WAVE_LEFT WAVE_RIGHT`), window 0.7 s at 0.75 overlap, `affine` calibration, 151 514 training windows,
+0.76 ms per window on CUDA.
+
+**Training recipe** (`training/train_rob_control.py`):
+
+```powershell
+python training/train_rob_control.py --transitions --window 0.7 --prefix ROB_CONTROL_V4 --multi-calib 12 --stream-repeats 2 --no-cv
+python training/train_rob_control.py --nn-only --transitions --window 0.7 --prefix ROB_CONTROL_V4W --multi-calib 12 --stream-repeats 2
+```
+
+Other flags: `--ml-only`, `--nn-only`, `--epochs`, `--holdout-last N`, `--suffix`, `--calib-source
+derived|saved`, `--nn-augment`, `--nn-adapt`. The drivers are `results/run_v4.sh` and the logs `results/rob_v*_*.log`.
+
+**People:** trained on Dano, Betka, Bruno and Miso (Barbora, Michal and Tomáš left out). **`UP` and `DOWN`
+exist for Dano only**, so they can only have learned "Dano's UP/DOWN".
+
+**Read the numbers with these caveats:**
+
+- None of the `ROB_CONTROL_*` models is cross-validated across people, they are fitted once on all windows of
+  those four people. So the zoo shows **no leave-one-person-out score** for them and never ranks or stars them.
+- The recording-grouped CV numbers quoted for V2 (ML 97.6-98.4 %) are **optimistic**: same people and the same
+  sitting in train and test.
+- The honest number for a *new person* on the six original gestures is the project's main result:
+  ML vote 77.6 % per window (74.0 % nested), NN ≈ 72 % on one seed (`../README.md`, *Current state*).
+- **V4 window bug, found afterwards:** the V3/V4 neural nets were trained on 1.0 s windows (60 samples) because
+  the driver script had no `--window 0.7`, while live use feeds 0.7 s stretched to 60 samples (a signal ~1.4×
+  slower than in training). The ML forests had `--window 0.7` and are not affected. V4W is the corrected net;
+  whether it is better is not measured, and its sweep set differs from V4's, so a difference could not be
+  attributed to the window alone.
+
+**File sizes.** The ML forests are large (`V4-ml-et-500-leaf3` 1.1 GB, `V4-ml-rf-500` 579 MB, `V4-ml-rf-500-leaf3`
+429 MB; V3 670 / 340 / 256 MB; V2 81 / 33 / 27 MB; V1 68 / 26 / 22 MB). They are **not in git** (GitHub's limit
+is 100 MB per file), they exist only on the machine that trained them. The nets are 36 KB and are in git.
+
+**Prediction log.** Each classifier answer is written as one JSON line (family, label, confidence, gate state, all
+probabilities) to `robot_control/logs/predictions_<time>.jsonl`. Turn it off with `LOG_PREDICTIONS = False`.
+
+---
+
+## Limits and safety
+
+Three nested layers, each inside the next, so a typo in one can never widen what the robot may do:
+
+| Layer | Where | What it limits | Default |
+|---|---|---|---|
+| **Target box** `LIMITS` | app, `robot_config.py` / SETTINGS | base angle, reach, height of the target | base ±120°, reach 170-290 mm, z −80…140 mm |
+| **Joint limits** `JOINT_LIMITS` | app, `ArmModel.joint_problems` | the Magician's joints for a target | J1 ±135°, J2 −4…85°, J3 −10…88°, J3−J2 −43…90° |
+| **Helper clamp** `BRIDGE_LIMITS` | the 32-bit helper, last line of defence | every (x, y, z, r) sent, whatever the window asks | x, y ±345 mm, z −105…165 mm, r ±90° |
+
+On this machine `robot_settings.json` widens the height minimum to −95 mm. A move that would need a joint past its
+limit is **refused**, not clipped; so the reachable height depends on the reach (`ArmModel.z_max`).
+
+How the numbers were found (all on the real arm, 2026-12-02): `robot_corners.py` visited every corner of the
+box (z ≤ 40, and reach 280) to 0.0 mm; every target that needs J2 < 0 stopped the arm with an alarm at J2 = −5°,
+so J2's minimum is −4°; powered tests at 40 % alarmed when the arms fold or stretch against each other
+(J3−J2 between −46° and −55°), so that limit is −43°; J3 stalls at 89.5°; reach tops out near 305 mm (alarms at
+316-330). Hand-guided extremes (`robot_record_limits.py`): J1 −136…+102°, J2 −8.8…38°, J3 −20…74°. The box is
+also pulled in by one move step on each side, so one more gesture past the edge cannot reach the true limit.
+
+**The SETTINGS window cannot widen past the hard caps** (enforced in `robot_settings.py`): base ±136°, reach
+100-340 mm, height −110…170 mm, J2 −8…85°, J3 −20…90°, J3−J2 −60…0°, speed 1-100 %, and the target box must lie
+inside the helper's `BRIDGE_LIMITS`.
+
+Behaviour that keeps the robot safe:
+
+- Nothing moves the real robot until **ACTIONS** is on. **STOP** aborts the queue and turns it off. A robot alarm
+  switches actions off too.
+- The helper moves only to the **latest** target, and only when the robot is not busy; targets closer than 2 mm
+  to the last sent one are skipped. If no message arrives for 1.5 s it holds still. During homing nothing is sent.
+- Straight-line moves (`MOVL`) are used only when the whole line is provably inside the joint limits; otherwise a
+  joint-space move (`MOVJ`) is used, because the allowed joint region is convex in joint space (a straight line
+  once cut through a forbidden corner and alarmed).
+- The suction / gripper can switch at most once per `GRIP_MIN_INTERVAL_S` (5 s) on the real robot; a request
+  inside the pause is **refused**, not queued. (In pure simulation there is no pause.) `GRIPPER_ON_MEANS_CLOSED`
+  flips the meaning if the real tool does the opposite of the picture.
+- On connect the arm starts from the robot's **real pose** (`SYNC_FROM_ROBOT`), never jumping to `START_POSE`;
+  if that pose is outside the limits, actions stay locked and the window says why.
+- First time on hardware: `--source manual`, hand near the power switch, `BRIDGE_SPEED_PERCENT` low (config
+  default 10; this machine's settings file has 40).
 
 ---
 
@@ -121,22 +364,21 @@ missing armband or robot never distorts the layout.
 
 ![Picking up a cube with the suction](../../doc/images/robot_sim_pick.png)
 
-A painted 3D view (own perspective, depth-sorted faces, shading) of a Magician-shaped arm
-on a table. Drag to rotate, wheel to zoom, double-click to reset. The geometry follows the
-real robot's measured link lengths, so the drawn pose is the pose the robot takes.
+A painted 3D view (own perspective, depth-sorted faces, shading) of a Magician-shaped arm on a table. Drag to
+rotate, wheel to zoom, double-click to reset; `2D VIEW` shows a flat side view. The geometry follows the real
+robot's measured link lengths (checked against the real joint angles to a fraction of a millimetre), so the drawn
+pose is the pose the robot takes.
 
-- **Objects**: two cubes and a cylinder (switch each on/off, drag them, add up to 6,
-  `RESET OBJECTS`). `BACKGROUND` shows the table and wall.
-- **Pick up and put down**: with the tool ON next to an object, it picks it up and carries
-  it; OFF drops it. `TOOL: SUCTION / GRIPPER` switches the tool. Objects fall onto the table
-  or onto another object, and only things *below* an object support it, so cubes stack:
+- **Objects**: two cubes and a cylinder (switch each on/off, drag them, add up to 6, `RESET OBJECTS`).
+  `BACKGROUND` shows the table and wall.
+- **Pick up and put down**: with the tool ON next to an object it picks it up and carries it; OFF drops it.
+  `TOOL: SUCTION / GRIPPER` switches the tool. Objects fall onto the table or onto another object, and only things
+  *below* an object support it, so cubes stack:
 
 ![Cube stacked on another cube](../../doc/images/robot_sim_stack.png)
 
-- In pure simulation there is no pause between suction switches (the real robot keeps a 5 s
-  minimum to protect the valve).
-- Your scene (objects and background) is remembered in `sim_scene.json` after you change it.
-- Colours and a small side view (`2D VIEW`) are there too.
+- The simulation always runs and the speeds are `SIM_SPEED` (70°/s, 90 mm/s by default).
+- Your scene is remembered in `sim_scene.json` after you change it.
 
 ---
 
@@ -144,46 +386,30 @@ real robot's measured link lengths, so the drawn pose is the pose the robot take
 
 Record the commands you give once, then replay them in order.
 
-1. `RECORD`, give the commands (gestures from the armband or TEST buttons, `HOME`), `STOP + SAVE`
-   (optionally with a name; an existing name is never overwritten).
-2. Pick it in the list and `PLAY` (`LOOP` repeats it). Each step starts when the arm has
-   stopped moving.
+1. `RECORD`, give the commands (gestures from the armband or TEST buttons, `HOME`), `STOP + SAVE` (optionally
+   with a name; an existing name is never overwritten).
+2. Pick it in the list and `PLAY` (`LOOP` repeats it). Each step starts when the arm has stopped moving
+   (a pause of 0.4 s between steps, `PLAYBACK_PAUSE_S` if you set it).
 3. `DELETE` removes it.
 
-Recordings are stored in `recordings.json` with the start pose. A recording made in the
-simulation can be played on the **real robot**: it first goes to the recorded start pose
-(refused if that pose is outside the joint limits) and then runs the steps with the same
-limits and checks as live control. A recording made in smooth mode keeps how long each
-gesture was held.
+Stored in `recordings.json` together with the start pose. A recording made in the simulation can be played on
+the **real robot**: it first goes to the recorded start pose (refused if that pose is outside the joint limits)
+and then runs the steps with the same limits and checks as live control. A recording made in smooth mode keeps how
+long each gesture was held. Giving a command yourself stops a running playback.
 
 ---
 
 ## Smooth mode
 
-The **SMOOTH** button (the choice is remembered). Off: one step per confirmed gesture. On:
-the arm moves continuously **while a gesture is active** (or a TEST button is held) and
-stops when it ends. Speed and the allowed lead are set in SETTINGS → SMOOTH MODE.
+The **SMOOTH** button (the choice is remembered). Off: one step per confirmed gesture (repeated every
+`REPEAT_S` while held). On: the target moves **continuously while a gesture is active** (or a TEST button is
+held) at `SMOOTH_SPEED` (25°/s, 35 mm/s by default) and stops when it ends. Grip and HOME still happen once.
 
-On the real robot the target never runs further than `SMOOTH_MAX_LEAD_MM` ahead of the arm's
-real pose, and when the gesture ends the robot is **stopped where it is** (its queue is
-aborted and the target is set to its real pose), instead of running on to where the target
-had got to.
-
----
-
-## Calibration and models
-
-- **CALIBRATE** opens the guided per-wearer calibration. **V1** is the quick sweep (REST, then
-  one take per gesture); **V2** is supervised (each gesture several times, a fit against the
-  classifier in use, ~20–35 s). The last saved calibration is used by default after a restart,
-  so the armband can stay on. The window shows how old it is.
-- **MODELS** selects the model: any ML or NN entry of the zoo, or a soft vote of several.
-  The choice is saved in `selection.json`. The robot models are `ROB_CONTROL_V1…V4-*` in
-  `models/zoo/` (the current one is `ROB_CONTROL_V4-nn-gru`); they were trained with
-  transitions (REST↔gesture windows) so the decoder sees what live use looks like.
-
-Details and numbers: [`../../doc/ROBOT_CONTROL_V4.md`](../../doc/ROBOT_CONTROL_V4.md) and the reports
-listed under [Further reading](#further-reading).
+On the real robot the target never runs more than `SMOOTH_MAX_LEAD_MM` (30 mm) ahead of the arm's real pose,
+and when the gesture ends the robot is **stopped where it is**: its queue is aborted and the target is set to its
+real pose, instead of running on to where the target had got to. The motion is made of short point-to-point
+moves (about 10 per second), so on the real arm it can look slightly stepped; true continuous motion would need
+Dobot's jog mode, which is not used.
 
 ---
 
@@ -193,44 +419,61 @@ listed under [Further reading](#further-reading).
 
 | File | Role |
 |---|---|
-| `robot_link.py` | the 64-bit side: starts `bridge32.py`, sends the target as JSON lines over localhost TCP (at most 10×/s), reads status back (real pose, alarm, busy, homed) |
-| `bridge32.py` | the 32-bit side, the only code that moves the robot: imports `DobotDllType`, connects, queues moves (`SetPTPCmd`), switches the suction / gripper, stops. `--simulate` runs it with no robot and no DLL |
+| `robot_link.py` | the 64-bit side: starts `bridge32.py`, sends the target as JSON lines over localhost TCP (at most 10×/s), reads status back about 10×/s (real pose, joints, alarm, busy, homed, tool state) |
+| `bridge32.py` | the 32-bit side, the only code that moves the robot: imports `DobotDllType`, connects (115200 baud), queues point-to-point moves, switches the suction / gripper, stops. `--simulate` runs it with no robot and no DLL |
 
-It is a separate process because Dobot's DLL is 32-bit and the rest (Myo, torch, Qt) is
-64-bit. Set `BRIDGE_PYTHON32` (a 32-bit `python.exe`) and `DOBOT_SDK_DIR` in `robot_config.py`.
-Close DobotStudio / DobotLab / DobotLink first, they hold the port.
+It is a separate process because Dobot's DLL is 32-bit and the rest (Myo, torch, Qt) is 64-bit. The messages:
 
-**COM ports are found, not configured.** The Dobot is searched on every port (a configured
-`BRIDGE_SERIAL` is only tried first); the armband dongle is found by its USB id. A stale
-configured port falls back to a search.
+```
+to the robot    {"x": 250, "y": 0, "z": 60, "r": 0, "grip": false, "mode": "l"|"j"}   target pose
+                {"cmd": "home"} | {"cmd": "clear_alarms"} | {"cmd": "stop"} | {"cmd": "speed", ...} | {"cmd": "quit"}
+from the robot  {"status": {"pose": [x,y,z,r], "alarm": false, "busy": false, "homed": true, "grip": false, ...}}
+```
 
-### Safety
+**Finding the port.** The helper tries the configured `BRIDGE_SERIAL` (if any), then the SDK's own "first robot"
+search, then every COM port that `SearchDobot` reports, and if none connects it lists why each failed ("not
+found: cable / power / driver?" or "port occupied: close DobotStudio / DobotLab / DobotLink"). A robot that is not
+connected at start is retried every `AUTO_RECONNECT_S`; the RECONNECT buttons do it on demand.
 
-- Nothing moves the real robot until **ACTIONS** is on; **STOP** aborts the queue and turns it off.
-- A box (`LIMITS`) and joint limits (`JOINT_LIMITS`) are enforced; a target that would need a
-  joint past its limit is refused. The helper has its own hard `BRIDGE_LIMITS`, and the
-  settings file can never widen a limit past them.
-- The helper moves only to the latest target and only when the robot is not busy; if the
-  commands stop arriving it holds still. A robot alarm switches actions off.
-- Suction switches are rate-limited (`GRIP_MIN_INTERVAL_S`, 5 s) on the real robot.
-- First time on hardware: `--source manual`, hand near the power switch, low speed.
+The helper by hand (32-bit Python, DobotStudio closed):
 
-Hardware helper scripts (run with the 32-bit Python): `robot_measure.py` (poses against joint
-angles, used to check the arm geometry), `robot_record_limits.py` (read-only: move the arm by
-hand, record the extremes), `robot_corners.py`, `robot_base_test.py`, `robot_check.py`.
+```powershell
+python bridge32.py --sdk-dir "C:\...\example_files"      # the real robot
+python bridge32.py --simulate                            # no robot, no DLL, any Python
+```
 
 ---
 
-## Settings
+## Settings reference
 
-Two layers: `robot_config.py` (defaults, edit by hand) and the **SETTINGS** window, which
-saves only the values that differ into `robot_settings.json`, loaded on top at start. Speeds
-(simulation, robot, smooth), the allowed box and joint limits, how a gesture counts (confidence,
-stable answers, confirm time, cooldown, repeat) and the step sizes are all there.
+Two layers: `robot_config.py` (defaults, edit by hand) and the **SETTINGS** window, which saves only the values
+that differ into `robot_settings.json`, loaded on top at start. Every row below is editable in the window within
+the range shown.
+
+| Group | Setting | Range |
+|---|---|---|
+| Robot | `BRIDGE_SPEED_PERCENT` robot speed | 1-100 % |
+| Robot | `GRIP_MIN_INTERVAL_S` pause between suction / gripper switches | 0-60 s |
+| Picture | `SIM_SPEED` turn / move speed | 5-360 °/s, 5-500 mm/s |
+| Smooth mode | `SMOOTH_SPEED` turn / move speed | 2-120 °/s, 2-200 mm/s |
+| Smooth mode | `SMOOTH_MAX_LEAD_MM` real robot: target may run ahead by | 5-100 mm |
+| Target limits | base angle min / max, reach min / max, height min / max | within the hard caps above |
+| Joint limits | J2, J3 min / max, J3−J2 min | within the hard caps above |
+| When a gesture counts | `MIN_CONFIDENCE` | 0.3-1.0 |
+| | `STABLE_PREDICTIONS` | 1-20 |
+| | `CONFIRM_S` | 0-5 s |
+| | `COOLDOWN_S` | 0-10 s |
+| | `SAME_GESTURE_WAIT_S` | 0-20 s |
+| | `REPEAT_S` | 0-20 s (0 = once) |
+| Step sizes | each gesture's step (base °, reach mm, height mm) | in the window |
+
+The smooth mode on/off choice is saved as well (`"smooth": true`). Other defaults live only in `robot_config.py`:
+`START_POSE`, `END_EFFECTOR`, `SHOW_SIMULATION`, `HISTORY_LENGTH`, `STRIP_LENGTH`, the HMM numbers, the replay
+source's person / session / sequence, `CALIBRATION_GESTURES` and `CALIBRATE_AT_START`.
 
 ---
 
-## Files
+## Files and what gets written
 
 | File | Role |
 |---|---|
@@ -244,31 +487,68 @@ stable answers, confirm time, cooldown, repeat) and the step sizes are all there
 | `gui.py`, `dialogs.py` | the window, the CALIBRATE and MODELS windows |
 | `calibrator.py` | guided calibration V1 / V2 |
 | `recordings.py` | the saved command sequences |
-| `robot_link.py`, `bridge32.py` | the real-robot link (see above) |
-| `robot_measure.py`, `robot_record_limits.py`, `robot_corners.py`, `robot_base_test.py`, `robot_check.py` | hardware checks |
+| `robot_link.py`, `bridge32.py` | the real-robot link |
+| `robot_check.py`, `robot_measure.py`, `robot_record_limits.py`, `robot_corners.py`, `robot_base_test.py` | hardware checks (below) |
+
+Written at run time (next to the code unless noted): `robot_settings.json` (SETTINGS), `selection.json` (the chosen
+models), `recordings.json`, `sim_scene.json` (your objects), `logs/predictions_*.jsonl`, and the calibration under
+`datasets/<person>/` (`calibration.json`, `calibration_log.jsonl`, `calibration_v2_report.json`).
+`selection.before_v3.json` and `robot_settings.before_*.json` are backups of earlier choices.
 
 A map of the whole project, with a description of every file, is in
 [`../../floorplan/index.html`](../../floorplan/index.html) (open it in a browser).
 
 ---
 
-## Tests
+## Tests and tools
 
 ```powershell
 python tests\test_decoder.py            # the HMM decoder
 python tests\test_calibration_v2.py     # calibration V2 maths
 python tests\test_calibrator_v2.py      # the guided calibrator
-python bridge32.py --simulate           # the 32-bit helper with no robot (from robot_control/)
+python tests\test_band_check.py         # the band-orientation check
+python robot_control\bridge32.py --simulate    # the helper with no robot
 python tools\make_robot_screens.py      # drives the window in simulation, writes the pictures above
+python tools\live_sim.py                # offline simulation of the live decoder and gate
+python tools\cut_takes.py plot|write <take.npz> ...   # cut clips out of free takes
 ```
+
+Hardware scripts (run with the **32-bit Python**, robot connected, DobotStudio closed). They move the arm slowly and
+ask first; none is needed for normal use:
+
+| Script | Does |
+|---|---|
+| `robot_check.py` | step-by-step first check of the real robot, never above 10 % speed, writes a text report |
+| `robot_measure.py` | moves to a few safe points and records pose against joint angles (used to check the arm geometry) |
+| `robot_record_limits.py` | **read-only**: you move the arm by hand, it records the extremes; nothing is ever sent to the robot |
+| `robot_corners.py` | visits the corners of the target box, stops at the first alarm |
+| `robot_base_test.py` | turns the base to ±90 / 120 / 135° at reach 230, stops at the first alarm |
+
+---
+
+## What is and is not verified
+
+Verified (scripted tests, screenshots, the helper's `--simulate` mode, and earlier powered tests):
+
+- the whole simulation, recordings, smooth mode and the window layout;
+- the limits and joint limits on the real arm (corners, base turns, alarm boundaries, 2026-12-02);
+- smooth mode against a simulated helper: the target ran 13 mm ahead, and on release the robot stopped where it
+  was and the target followed it;
+- the Dobot port search against a fake SDK (configured port, then automatic, then every reported port).
+
+**Not verified on hardware:** models V3, V4 and V4W live (the offline numbers above are not live results); whether
+V4 reduced the WAVE_RIGHT↔UP and OPEN↔DOWN confusions; calibration V2 live; smooth mode on the real arm; recordings
+played on the real arm. UP / DOWN are Dano's only. The neural net is a separate second opinion in the recorder but
+here it is the model that drives the robot, with its ≈ 72 % for a new person.
 
 ---
 
 ## Further reading
 
-All in `../../doc/` (these are internal notes, separate from the article):
+All in `../../doc/` (internal notes, separate from the article):
 
-- `ROBOT_CONTROL_V4.md`, `ROBOT_CONTROL_V4_REPORT.html`: latency, phantom gestures, calibration V2, models
-- `ROBOT_CONTROL_V3_REPORT.html`, `ROBOT_CONTROL_V2_REPORT.md`: earlier versions
+- `ROBOT_CONTROL_V4.md`, `ROBOT_CONTROL_V4_REPORT.html`: latency, phantom gestures, calibration V2, models V3-V4
+- `ROBOT_CONTROL_V3_REPORT.html`, `ROBOT_CONTROL_V2_REPORT.md`: earlier versions (V2's text mentions
+  `ARM_FORWARD` / `ARM_BACK` buttons, which were later removed)
 - `ROBOT_CONTROL_CALIBRATION_V2_VISUAL.html`: calibration V2 step by step on real signals
 - `ROBOT_CONTROL_GRU_VERSIONS.md`, `ROBOT_CONTROL_GRU_VERSIONS_REPORT.html`: the GRU versions
