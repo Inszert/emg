@@ -386,11 +386,19 @@ class Arm3DView(QWidget):
                 half = (h["size"] * 0.4 if h["kind"] == "cylinder"
                         else h["size"] / 2 * (abs(ct) + abs(st)))
                 gap = max(gap, half + 5.0)
+            tops = []
             for sgn in (-1, 1):
                 a2 = (tp[0] - sgn * gap * st, tp[1] + sgn * gap * ct, tp[2] + 14)
                 b2 = (tp[0] - sgn * gap * st, tp[1] + sgn * gap * ct, tp[2] - 12)
+                tops.append(a2)
                 add(b2, lambda a2=a2, b2=b2: self._tube(p, a2, b2, 7,
                                                          QColor("#ef4444" if on else "#22c55e")))
+            # The gripper's body: a stem from the end-effector housing down to a bar across the
+            # finger tops. Without it the two fingers hang in the air under the arm.
+            palm_z = tp[2] + 14
+            add(kn, lambda: self._cyl(p, (kn[0], kn[1], (kn[2] + palm_z) / 2), Z, X, Y, 8,
+                                       (kn[2] - palm_z) / 2, QColor("#2b2f36")))
+            add(mid(tops[0], tops[1]), lambda: self._tube(p, tops[0], tops[1], 9, QColor("#3b4049")))
         for _d, fn in sorted(prims, key=lambda t: -t[0]):
             fn()
         self._object_labels(p)

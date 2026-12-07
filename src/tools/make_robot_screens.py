@@ -4,7 +4,8 @@
     python tools\\make_robot_screens.py
 
 Drives the real window in pure simulation (SOURCE = "manual", no armband, no robot) and
-writes ../doc/images/robot_main.png, robot_sim_pick.png and robot_sim_stack.png.
+writes ../doc/images/robot_main.png, robot_sim_pick.png, robot_sim_stack.png, robot_sim_gripper.png and the three
+dialogs robot_settings.png, robot_models.png, robot_calibrate.png.
 Nothing of yours is touched: the scene, the settings and the recordings go to a temporary
 folder, so your saved objects / robot_settings.json / recordings.json stay as they are.
 """
@@ -111,7 +112,57 @@ def main() -> int:
         wait_settled(ctl, 3.0)
     QTest.qWait(500)
     win.grab().save(os.path.join(OUT, "robot_main.png"))
-    print("wrote robot_main.png, robot_sim_pick.png, robot_sim_stack.png to", OUT)
+    # the same pick-up with the GRIPPER instead of the suction cup (TOOL button), zoomed in
+    view.reset_objects()
+    rc.END_EFFECTOR = "gripper"
+    arm.grip_closed = False
+    view.zoom = 1.8
+    go(ctl, 200, 0, 70)
+    cube1 = view.objects[0]
+    go(ctl, cube1["x"], cube1["y"], 24)
+    arm.apply({"grip": "close"})
+    wait_settled(ctl)
+    go(ctl, cube1["x"], cube1["y"], 90)
+    view.grab().save(os.path.join(OUT, "robot_sim_gripper.png"))
+    arm.apply({"grip": "open"})
+    wait_settled(ctl)
+    rc.END_EFFECTOR = "suction"
+    view.zoom = 1.0
+    view.reset_objects()
+    ctl.home()
+    wait_settled(ctl)
+
+    # the three dialogs (all non-modal, so they can be grabbed while the window is up)
+    from dialogs import CalibDialog
+    rc.GRIP_MIN_INTERVAL_S = 5.0       # the real default, so SETTINGS shows what a user sees
+    win._open_settings()
+    win._dlg_settings.resize(620, 1750)  # tall enough that every group is visible
+    QTest.qWait(700)
+    win._dlg_settings.grab().save(os.path.join(OUT, "robot_settings.png"))
+    win._dlg_settings.close()
+    win._open_models()
+    QTest.qWait(900)
+    from PySide6.QtWidgets import QTableWidget
+    tbl = win._dlg_models.findChildren(QTableWidget)[0]
+    rows = [r for r in range(tbl.rowCount())          # the robot models, scroll to the last one
+            if any("ROB_CONTROL_V4" in (tbl.item(r, c).text() if tbl.item(r, c) else "")
+                   for c in range(tbl.columnCount()))]
+    if rows:
+        tbl.scrollToItem(tbl.item(rows[-1], 2) or tbl.item(rows[-1], 0),
+                         QTableWidget.PositionAtBottom)
+    QTest.qWait(300)
+    win._dlg_models.grab().save(os.path.join(OUT, "robot_models.png"))
+    win._dlg_models.close()
+    ctl.calib.start()                  # the button needs a real armband; the dialog does not
+    dlg = CalibDialog(ctl, win)
+    dlg.resize(760, 780)
+    dlg.show()
+    QTest.qWait(700)
+    dlg.grab().save(os.path.join(OUT, "robot_calibrate.png"))
+    dlg.close()
+    ctl.calib.cancel()
+    print("wrote robot_main, robot_sim_pick, robot_sim_stack, robot_sim_gripper, robot_settings, robot_models, "
+          "robot_calibrate (.png) to", OUT)
     ctl.stop()
     os._exit(0)
 

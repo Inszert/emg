@@ -222,6 +222,10 @@ What the robot buttons do:
 
 ## Calibration
 
+![The CALIBRATE window](../../doc/images/robot_calibrate.png)
+
+*CALIBRATE: pick V1 or V2, the live channel bars with the REST limit, the list of takes (double-click one to redo it) and TAKE / NEXT / SAVE. The bars read 0 here because the screenshot is made with no armband.*
+
 **CALIBRATE** opens the guided per-wearer calibration (same idea as the recorder's: a per-wearer map that makes
 the same effort look the same on anybody). It saves `datasets/<person>/calibration.json` (the previous one stays
 in `calibration_log.jsonl`) and the classifier switches to it at once. A model trained with `affine`
@@ -261,6 +265,10 @@ mirrored, not a model fault). Calibration cannot fix it: it rescales channels, i
 ---
 
 ## Models
+
+![The MODELS window](../../doc/images/robot_models.png)
+
+*MODELS: tick one model, or several of the same family for a soft vote. The `ROB_CONTROL_*` rows have no accuracy columns because they are not cross-validated across people; the ticked one is the model in use.*
 
 Which model decides: **MODELS** (any ML or NN entry of the model zoo, several of one family are soft-voted;
 "save as default" writes `robot_control/selection.json`). `USE_SAVED_SELECTION = True` makes that saved choice
@@ -377,6 +385,12 @@ pose is the pose the robot takes.
 
 ![Cube stacked on another cube](../../doc/images/robot_sim_stack.png)
 
+- **Gripper**: `TOOL: GRIPPER` swaps the suction cup for a two-finger gripper (green open, red closed). It
+  has a stem and a palm bar joining the fingers to the arm, and when closed on an object the fingers press its
+  sides:
+
+![Cube held by the gripper](../../doc/images/robot_sim_gripper.png)
+
 - The simulation always runs and the speeds are `SIM_SPEED` (70°/s, 90 mm/s by default).
 - Your scene is remembered in `sim_scene.json` after you change it.
 
@@ -446,6 +460,10 @@ python bridge32.py --simulate                            # no robot, no DLL, any
 
 ## Settings reference
 
+![The SETTINGS window](../../doc/images/robot_settings.png)
+
+*SETTINGS: changes apply to the running app and the robot at once (APPLY), and are remembered for the next start with APPLY + SAVE. Values outside what the helper and the Magician allow are corrected and listed.*
+
 Two layers: `robot_config.py` (defaults, edit by hand) and the **SETTINGS** window, which saves only the values
 that differ into `robot_settings.json`, loaded on top at start. Every row below is editable in the window within
 the range shown.
@@ -508,7 +526,7 @@ python tests\test_calibration_v2.py     # calibration V2 maths
 python tests\test_calibrator_v2.py      # the guided calibrator
 python tests\test_band_check.py         # the band-orientation check
 python robot_control\bridge32.py --simulate    # the helper with no robot
-python tools\make_robot_screens.py      # drives the window in simulation, writes the pictures above
+python tools\make_robot_screens.py      # drives the window in simulation, writes all the pictures above (window, 3D scenes, SETTINGS, MODELS, CALIBRATE)
 python tools\live_sim.py                # offline simulation of the live decoder and gate
 python tools\cut_takes.py plot|write <take.npz> ...   # cut clips out of free takes
 ```
