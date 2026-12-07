@@ -196,7 +196,8 @@ BRIDGE_PYTHON32 = r"C:\Users\danie\AppData\Local\Programs\Python\Python313-32\py
                                 # (find it with:  py -0p )
 DOBOT_SDK_DIR = r"C:\Users\danie\OneDrive\Počítač\example_files\example_files"
                                 # folder with DobotDllType.py + DobotDll.dll + Qt DLLs
-BRIDGE_SERIAL = "COM21"              # "" = first Dobot found, or e.g. "COM5"
+BRIDGE_SERIAL = ""                   # "" = find the Dobot on whatever COM port it is on (recommended).
+                                     # Or "COM5" to try that port FIRST (the others are still tried).
 BRIDGE_SPEED_PERCENT = 10       # robot speed ratio 1-100. Start LOW.
 BRIDGE_HOME_AT_START = False    # True = the arm homes (moves!) when the helper starts.
                                 # Otherwise use the HOME ROBOT button when the arm is clear.

@@ -140,12 +140,33 @@ class DllDriver:
         self.d = dType
         self.effector = effector
         self.api = dType.load()
-        res = dType.ConnectDobot(self.api, port or "", 115200)[0]
         names = {0: "OK", 1: "not found (cable / power / driver?)",
                  2: "port occupied (close DobotStudio / DobotLab / DobotLink)"}
-        if res != 0:
-            raise RuntimeError(f"ConnectDobot failed: {names.get(res, res)}")
-        print("[bridge] connected to the Dobot")
+        # The COM number changes with the USB socket / driver, so never rely on one: try the
+        # configured port first (if any), then the SDK's own "first robot" search (""), then
+        # every COM port SearchDobot reports.
+        cands = [port] if port else []
+        cands.append("")
+        try:
+            import re
+            for s in dType.SearchDobot(self.api, 1000) or []:
+                m = re.search(r"COM\d+", str(s), re.I)
+                if m:
+                    cands.append(m.group(0).upper())
+        except Exception as exc:
+            print(f"[bridge] port search failed: {exc}")
+        seen, results = set(), []
+        for c in cands:
+            if c in seen:
+                continue
+            seen.add(c)
+            res = dType.ConnectDobot(self.api, c, 115200)[0]
+            if res == 0:
+                print(f"[bridge] connected to the Dobot on {c or 'the first port found'}")
+                break
+            results.append(f"{c or 'auto'}: {names.get(res, res)}")
+        else:
+            raise RuntimeError("ConnectDobot failed - " + "; ".join(results))
         self.last_idx = None
         self.on = False
         self.homed = False

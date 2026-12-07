@@ -457,9 +457,25 @@ class MyoAcquisition(threading.Thread):
                                        10, 3200))
         _mr.CONN_LATENCY = 0
 
+    def _usable_port(self, port):
+        """A COM number changes with the USB socket. A configured port that is not there any
+        more is dropped, so MyoRaw finds the dongle itself (by its USB id) on whatever port it
+        is on now. With port None the dongle is always searched for."""
+        if not port:
+            return None
+        try:
+            from serial.tools.list_ports import comports
+            if str(port).upper() in {p.device.upper() for p in comports()}:
+                return port
+        except Exception:
+            return port                      # cannot list ports: keep what was asked for
+        self._log(f"Configured port {port} is not present - searching for the dongle instead.")
+        return None
+
     def _connect(self) -> None:
         """Construct and connect a MyoRaw exactly the way the working code does."""
         self._apply_link_settings()
+        self.port = self._usable_port(self.port)
         try:
             myo = MyoRaw(self.port)
         except Exception as exc:

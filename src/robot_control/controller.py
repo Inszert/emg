@@ -144,10 +144,22 @@ class Controller:
         if not s:
             return
         held = time.perf_counter() - s["t0"]
+        stopped = False
+        if (self._can_drive() and self.use_robot and self.enabled and self.arm.live
+                and self.link.state == "connected" and self.link.pose is not None
+                and self.arm.lead_mm() > 2.0):
+            # The real arm is still on its way to a target that is ahead of it. Let go of the
+            # gesture = stop HERE: abort what is queued and take the arm's real pose as the
+            # target, instead of letting it run on to where the target had got to.
+            self.link.command("stop")
+            p = self.link.pose
+            self.arm.sync_to(p[0], p[1], p[2])
+            stopped = True
         if s["row"] is not None:
             t = self.arm.target
             s["row"]["action"] = (f"smooth: held {held:.1f} s -> base {t['base']:.0f}°, "
-                                  f"reach {t['reach']:.0f}, z {t['z']:.0f} mm")
+                                  f"reach {t['reach']:.0f}, z {t['z']:.0f} mm"
+                                  + ("  (robot stopped where it was)" if stopped else ""))
         if self._can_drive():
             self._push_pose(force=True)     # the final target, now
         if self.rec_active and held >= 0.05 and self._can_drive():
