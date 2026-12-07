@@ -1,0 +1,9 @@
+17:22:51 CMP_V2: people Dano, Betka, Bruno, Miso; left out: -
+17:22:51 46 usable Dano sweeps; training on 6: 10-16T19:10, 11-09T12:56, 11-11T15:40, 11-25T21:13, 12-03T23:56, 12-04T01:29
+17:22:51 held out (never trained on): 12-04T12:02, 12-04T16:30
+17:22:51 [CMP_V2_s0-nn-gru] fitting on the GPU, 60 epochs ...
+17:22:52 NN windows 9947, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+17:23:47 [CMP_V2_s0-nn-gru] saved (0m55s)
+17:23:47   HELD-OUT sweep 2026-12-04T12:02:08: 92.4 % {np.str_('DOWN'): 99, np.str_('FIST'): 100, np.str_('OPEN'): 97, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('UP'): 99, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 12}
+17:23:47   HELD-OUT sweep 2026-12-04T16:30:49: 90.9 % {np.str_('DOWN'): 98, np.str_('FIST'): 100, np.str_('OPEN'): 87, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 4}
+17:23:47 done

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import collections
 import json
+import math
 import os
 import threading
 import time
@@ -13,6 +14,7 @@ from arm import ArmModel
 from calibrator import Calibrator
 from engine import (Gate, StickyDecoder, ManualSource, MyoSource, ReplaySource, init_emg_app,
                     make_classifier)
+from recordings import RecordingStore
 from robot_link import RobotLink
 
 
@@ -80,6 +82,206 @@ class Controller:
         self.model_text = ""
         self.ready = False
         self._link_thread = None
+        # recordings: command sequences you can play back in order
+        self.recordings = RecordingStore()
+        self.rec_active = False
+        self.rec_steps = []
+        self.rec_start = None
+        self.play_state = None             # {"name", "steps", "start", "i", "loop", "next"}
+        self.hold_label = None             # a TEST button is being HELD (smooth mode)
+        self._smooth = None                # {"label", "t0", "row"} while a gesture drives the arm
+
+    # -- smooth mode: the arm moves while the gesture is held ------------------
+    @property
+    def smooth(self):
+        return bool(getattr(self.rc, "SMOOTH_MODE", False))
+
+    def set_smooth(self, on: bool):
+        self._smooth_end()
+        self.rc.SMOOTH_MODE = bool(on)
+        self.gate.to_rest(time.perf_counter())
+        self._log_row("-", 0.0, "SMOOTH mode " + ("ON: the arm moves while a gesture is held"
+                                                  if on else "OFF: steps"))
+
+    def _has_move(self, label):
+        a = self.rc.GESTURE_ACTIONS.get(label) or {}
+        return any(a.get(k) for k in ("base_deg", "reach_mm", "z_mm"))
+
+    def hold_button(self, label):
+        """A TEST button went DOWN. Smooth mode: move while it is held; gestures without a
+        movement (open / close ...) just run once."""
+        if self.play_state:
+            self.stop_play("stopped: you gave a command")
+        if not self._has_move(label):
+            self.trigger(label)
+            return
+        self.hold_label = label
+
+    def release_button(self):
+        self.hold_label = None
+
+    def _can_drive(self):
+        return self.enabled or self.sim_only
+
+    def _smooth_step(self, label, dt, now):
+        """One tick of continuous movement for the held gesture `label`."""
+        action = self.rc.GESTURE_ACTIONS.get(label) or {}
+        if self._smooth is None or self._smooth["label"] != label:
+            self._smooth_end()
+            self._smooth = {"label": label, "t0": now, "row": self._log_row(
+                label, self._conf(), "smooth: moving while held ..." if self._can_drive()
+                else "actions OFF - not executed")}
+        if not self._can_drive():
+            return
+        lead = float(getattr(self.rc, "SMOOTH_MAX_LEAD_MM", 30.0))
+        if self.arm.live and self.arm.lead_mm() > lead:
+            return                          # the real arm has not caught up: wait for it
+        if self.arm.nudge(action, dt, self.rc.SMOOTH_SPEED):
+            self._push_pose()               # throttled to 10 Hz in the link
+
+    def _smooth_end(self):
+        s, self._smooth = self._smooth, None
+        if not s:
+            return
+        held = time.perf_counter() - s["t0"]
+        if s["row"] is not None:
+            t = self.arm.target
+            s["row"]["action"] = (f"smooth: held {held:.1f} s -> base {t['base']:.0f}°, "
+                                  f"reach {t['reach']:.0f}, z {t['z']:.0f} mm")
+        if self._can_drive():
+            self._push_pose(force=True)     # the final target, now
+        if self.rec_active and held >= 0.05 and self._can_drive():
+            self.rec_steps.append({"gesture": s["label"], "hold": round(held, 2)})
+
+    # -- recordings ------------------------------------------------------
+    def start_recording(self):
+        if self.play_state:
+            self.stop_play()
+        self.rec_active, self.rec_steps = True, []
+        self.rec_start = {k: round(float(v), 2) for k, v in self.arm.target.items()}
+        self._log_row("-", 0.0, "RECORDING started - give the commands now")
+
+    def stop_recording(self, name=""):
+        """Stop and save. Returns the saved name, or None when nothing was recorded."""
+        self.rec_active = False
+        if not self.rec_steps:
+            self._log_row("-", 0.0, "recording discarded (no commands)")
+            return None
+        saved = self.recordings.save(name, self.rec_steps, self.rec_start)
+        self._log_row("-", 0.0, f"recording '{saved}' saved: {len(self.rec_steps)} commands")
+        self.rec_steps = []
+        return saved
+
+    def discard_recording(self):
+        self.rec_active, self.rec_steps = False, []
+        self._log_row("-", 0.0, "recording discarded")
+
+    def play(self, name, loop=False):
+        rec = self.recordings.get(name)
+        if not rec or not rec["steps"]:
+            return False
+        if self.rec_active:
+            self.discard_recording()
+        real = self.plays_on_real_robot
+        self.play_state = {"name": name, "steps": list(rec["steps"]), "start": rec.get("start"),
+                           "i": -1, "loop": bool(loop), "next": 0.0, "real": real}
+        self._log_row("-", 0.0, f"PLAY '{name}': {len(rec['steps'])} commands"
+                      + (" (loop)" if loop else "")
+                      + ("  ON THE REAL ROBOT" if real else "  (simulation)"))
+        return True
+
+    @property
+    def plays_on_real_robot(self):
+        """A recording made in the simulation runs on the real arm when it is connected
+        and ACTIONS are ON - the same steps, the same limits."""
+        return bool(self.use_robot and self.link.state == "connected" and self.enabled)
+
+    def start_distance(self, name):
+        """How far (mm, roughly) the arm is from the recording's start pose now."""
+        rec = self.recordings.get(name) or {}
+        st = rec.get("start")
+        if not st:
+            return 0.0
+        x0, y0, _ = self.arm.cartesian()
+        th = math.radians(float(st["base"]))
+        x1, y1 = float(st["reach"]) * math.cos(th), float(st["reach"]) * math.sin(th)
+        return math.sqrt((x0 - x1) ** 2 + (y0 - y1) ** 2 + (self.arm.target["z"] - float(st["z"])) ** 2)
+
+    def stop_play(self, why="stopped"):
+        if self.play_state:
+            self._log_row("-", 0.0, f"recording '{self.play_state['name']}' {why}")
+        self.play_state = None
+
+    def _settled(self):
+        if self.use_robot and self.link.state == "connected" and (self.link.busy or self.link.homing):
+            return False
+        return self.arm.settled()
+
+    def _tick_play(self, now, dt=0.05):
+        ps = self.play_state
+        if not ps:
+            return
+        if not self.enabled and not self.sim_only:
+            self.stop_play("stopped: actions are OFF (enable them first)")
+            return
+        if ps.get("real") and not self.plays_on_real_robot:
+            self.stop_play("stopped: the real robot is no longer connected / enabled")
+            return
+        h = ps.get("hold")
+        if h:                                         # a recorded smooth move: keep moving
+            if now >= h["end"]:
+                ps["hold"] = None
+                ps["i"] += 1
+                self._push_pose(force=True)
+                ps["next"] = now + float(getattr(self.rc, "PLAYBACK_PAUSE_S", 0.4))
+            elif not (self.arm.live and self.arm.lead_mm() > float(
+                    getattr(self.rc, "SMOOTH_MAX_LEAD_MM", 30.0))):
+                if self.arm.nudge(h["action"], dt, self.rc.SMOOTH_SPEED):
+                    self._push_pose()
+            return
+        if now < ps["next"] or not self._settled():
+            return
+        n = len(ps["steps"])
+        if ps["i"] < 0:                               # first: go to the recorded start pose
+            ps["i"] = 0
+            st = ps.get("start")
+            if st:
+                lim = self.arm.limits
+                new = {
+                    "base": max(lim["base_deg"][0], min(lim["base_deg"][1], float(st["base"]))),
+                    "reach": max(lim["reach_mm"][0], min(lim["reach_mm"][1], float(st["reach"]))),
+                    "z": max(lim["z_mm"][0], min(lim["z_mm"][1], float(st["z"])))}
+                bad = self.arm.joint_problems(new["base"], new["reach"], new["z"])
+                if bad:                               # never send the robot to a pose it can't take
+                    self.stop_play("stopped: its start pose is outside the joint limits (" + "; ".join(bad) + ")")
+                    return
+                self.arm.target.update(new)
+                self._push_pose(force=True)
+                self._log_row("-", 0.0, "recording: moving to the start pose")
+            ps["next"] = now + 0.3
+            return
+        if ps["i"] >= n:
+            if ps["loop"]:
+                ps["i"] = -1
+                ps["next"] = now + 0.5
+            else:
+                self.stop_play("finished")
+            return
+        step = ps["steps"][ps["i"]]
+        label = "HOME" if step.get("home") else step.get("gesture", "?")
+        action = {"home": True} if step.get("home") else (self.rc.GESTURE_ACTIONS.get(label) or {})
+        if step.get("hold") and not step.get("home"):  # recorded in SMOOTH mode: move for that long
+            ps["hold"] = {"end": now + float(step["hold"]), "action": action}
+            self._log_row(label, 1.0, f"smooth {float(step['hold']):.1f} s  [{ps['name']} {ps['i'] + 1}/{n}]")
+            return
+        text = self.arm.apply(action)
+        if "NOT switched" in text:                    # suction / gripper pause: try again soon
+            ps["next"] = now + 0.4
+            return
+        self._push_pose(force=True)
+        self._log_row(label, 1.0, f"{text}  [{ps['name']} {ps['i'] + 1}/{n}]")
+        ps["i"] += 1
+        ps["next"] = now + float(getattr(self.rc, "PLAYBACK_PAUSE_S", 0.4))
 
     # -- model selection -----------------------------------------------
     def _load_saved_selection(self):
@@ -258,6 +460,9 @@ class Controller:
             self._log_row("-", 0.0, "robot HOMING requested (actions switched off)")
             self.recheck_pose()
             self._home_asked, self._home_seen = time.perf_counter(), False
+        else:                               # no robot: the picture goes home (START_POSE)
+            self.home()
+            self._log_row("-", 0.0, "HOME ROBOT: robot not connected - the simulated arm went home")
 
     def clear_robot_alarms(self):
         if self.use_robot and self.link.state == "connected":
@@ -283,14 +488,19 @@ class Controller:
             c.start()
 
     def home(self):
+        if self.play_state:
+            self.stop_play("stopped: HOME pressed")
         self.arm.apply({"home": True})
         self._push_pose(force=True)
         self._log_row("-", 0.0, "home (button)")
+        if self.rec_active:
+            self.rec_steps.append({"home": True})
 
     # -- one step ----------------------------------------------------------
     def tick(self, dt: float):
         rc, now = self.rc, time.perf_counter()
         cl = self.classifier
+        self.arm.sim_free_grip = self.sim_only
         if cl.error:
             self.error, self.status = cl.error, "error"
         ready = bool(cl.ready)
@@ -345,9 +555,25 @@ class Controller:
             self.effective = "REST"
             self._on_stable(None)
 
+        # SMOOTH mode: a held gesture (armband: the confirmed one; TEST button: while pressed)
+        # moves the arm continuously and stops when it ends. Movement gestures then never
+        # "fire" as steps; gripper / suction / HOME still fire once.
+        active = None
+        if self.smooth and not self.play_state:
+            if self.hold_label:
+                active = self.hold_label
+            elif self.recognition and self.gate.stable != "REST" and self._has_move(self.gate.stable):
+                active = self.gate.stable
+        if active:
+            self._smooth_step(active, dt, now)
+            self.gate.armed = False
+        elif self._smooth:
+            self._smooth_end()
         fired = self.gate.fire(now) if self.recognition else None
-        if fired:
-            self._execute(fired)
+        if fired and not self.play_state:             # a playing recording owns the arm
+            if not (self.smooth and self._has_move(fired)):
+                self._execute(fired)
+        self._tick_play(now, dt)
 
         if now - self._rate_t >= 1.0:
             self.rate = self._rate_n / (now - self._rate_t)
@@ -428,10 +654,14 @@ class Controller:
 
     def _execute(self, label, manual=False):
         action = self.rc.GESTURE_ACTIONS.get(label) or {}
+        if self.play_state and manual:
+            self.stop_play("stopped: you gave a command")
         if not self.enabled and not self.sim_only:
             text = "actions OFF - not executed"
         else:
             text = self.arm.apply(action)
+            if self.rec_active and "NOT switched" not in text:
+                self.rec_steps.append({"gesture": label})
             if self.sim_only:
                 text += "  (simulation - robot not connected)"
             self._push_pose(force=True)       # no-op unless the robot is armed

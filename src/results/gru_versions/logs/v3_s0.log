@@ -1,0 +1,6 @@
+17:23:52 CMP_V3: people Dano, Betka, Bruno, Miso; left out: -
+17:23:52 46 usable Dano sweeps; training on 6: 10-16T19:10, 11-09T12:56, 11-11T15:40, 11-25T21:13, 12-03T23:56, 12-04T01:29
+17:23:52 held out (never trained on): 12-04T12:02, 12-04T16:30
+17:23:52 [CMP_V3_s0-nn-gru] fitting on the GPU, 60 epochs ...
+17:23:53 stream windows: 9962 {'DOWN': 1047, 'FIST': 682, 'OPEN': 912, 'REST': 3807, 'THUMB_UP': 698, 'UP': 989, 'WAVE_LEFT': 982, 'WAVE_RIGHT': 845}
+17:23:54 NN windows 43856, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']

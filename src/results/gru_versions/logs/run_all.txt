@@ -1,0 +1,5 @@
+17:21:11 train zoo seed 0
+17:21:36 train sv seed 0
+17:21:57 train v1 seed 0
+17:22:47 train v2 seed 0
+17:23:49 train v3 seed 0

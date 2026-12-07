@@ -120,15 +120,12 @@ GESTURE_ACTIONS = {
     "THUMB_UP":   {"reach_mm": -20},      # back
     # gripper
     "OPEN":       {"grip": "toggle"},     # open / close
-    # Test buttons only (BUTTON_ONLY below): the same reach steps, not trained gestures.
-    "ARM_FORWARD": {"reach_mm": +20},
-    "ARM_BACK":    {"reach_mm": -20},
 }
 # Gestures that only the TEST GESTURE buttons may run. The classifier / net has not been
 # trained on them yet, and even if it ever answered one, it would NOT move the robot.
 # When they are trained (record on >= 2 people, calibrate, RETRAIN - CLAUDE.md section 7a),
 # take them out of this tuple and the armband controls them too.
-BUTTON_ONLY = ("ARM_FORWARD", "ARM_BACK")
+BUTTON_ONLY = ()
 
 COOLDOWN_S = 0.8        # minimum wait after ANY action before the next one
 SAME_GESTURE_WAIT_S = 2.0   # the SAME gesture may count again only this long (seconds) after
@@ -174,6 +171,15 @@ TARGET = "auto"   # "auto"       = DEFAULT: the arm picture ALWAYS runs (gesture
 ACTIONS_ENABLED_AT_START = None
 
 SIM_SPEED = {"base_deg_s": 70.0, "mm_s": 90.0}      # how fast the picture moves
+
+# SMOOTH MODE (switch: SMOOTH button in the window). OFF = the arm moves in STEPS (one step
+# per gesture, repeated every REPEAT_S). ON = while a gesture is HELD the target moves
+# continuously at SMOOTH_SPEED and stops the moment the gesture ends (or the TEST button is
+# released). Gripper / suction / HOME still happen once per gesture.
+SMOOTH_MODE = False
+SMOOTH_SPEED = {"base_deg_s": 25.0, "mm_s": 35.0}   # how fast the TARGET moves while held
+SMOOTH_MAX_LEAD_MM = 30.0       # real robot: the target never runs further than this ahead of
+                                # the arm's real position (so it stops soon after you let go)
 
 # =============================================================================
 # 6. THE REAL ROBOT  (second Python, 32-bit, because Dobot's DLL is 32-bit)

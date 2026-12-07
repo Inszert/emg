@@ -1,0 +1,10 @@
+17:22:01 CMP_V1: people Dano, Betka, Bruno, Miso; left out: -
+17:22:01 46 usable Dano sweeps; training on 6: 10-16T19:10, 11-09T12:56, 11-11T15:40, 11-25T21:13, 12-03T23:56, 12-04T01:29
+17:22:01 held out (never trained on): 12-04T12:02, 12-04T16:30
+17:22:01 [CMP_V1_s0-nn-gru] fitting on the GPU, 60 epochs ...
+[warn] could not load C:\Users\danie\OneDrive\Počítač\EMG\src\results\gru_versions\roots\rv1\Dano\adaptation_signal.npz: 'emg is not a file in the archive'
+17:22:02 NN windows 10178, labels ['FINGERS_IN_HLAFWAY', 'FIST', 'OPEN', 'POINT', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+17:22:46 [CMP_V1_s0-nn-gru] saved (0m44s)
+17:22:46   HELD-OUT sweep 2026-12-04T12:02:08: 97.1 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 82, np.str_('POINT'): 99, np.str_('REST'): 100, np.str_('THUMB_UP'): 83, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+17:22:46   HELD-OUT sweep 2026-12-04T16:30:49: 96.5 % {np.str_('FINGERS_IN_HLAFWAY'): 100, np.str_('FIST'): 100, np.str_('OPEN'): 100, np.str_('POINT'): 87, np.str_('REST'): 100, np.str_('THUMB_UP'): 100, np.str_('WAVE_LEFT'): 100, np.str_('WAVE_RIGHT'): 100}
+17:22:46 done

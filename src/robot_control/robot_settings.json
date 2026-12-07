@@ -4,6 +4,9 @@
   "[\"GRIP_MIN_INTERVAL_S\", null]": 5.0,
   "[\"SIM_SPEED\", \"base_deg_s\"]": 70.0,
   "[\"SIM_SPEED\", \"mm_s\"]": 90.0,
+  "[\"SMOOTH_SPEED\", \"base_deg_s\"]": 25.0,
+  "[\"SMOOTH_SPEED\", \"mm_s\"]": 35.0,
+  "[\"SMOOTH_MAX_LEAD_MM\", null]": 30.0,
   "[\"LIMITS\", [\"base_deg\", 0]]": -120.0,
   "[\"LIMITS\", [\"base_deg\", 1]]": 120.0,
   "[\"LIMITS\", [\"reach_mm\", 0]]": 170.0,
@@ -28,8 +31,6 @@
   "UP|z_mm": 20.0,
   "DOWN|z_mm": -20.0,
   "FIST|reach_mm": 20.0,
-  "THUMB_UP|reach_mm": -20.0,
-  "ARM_FORWARD|reach_mm": 20.0,
-  "ARM_BACK|reach_mm": -20.0
+  "THUMB_UP|reach_mm": -20.0
  }
 }

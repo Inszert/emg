@@ -1,0 +1,5 @@
+17:21:15 CMP_ZOO: people Barbora, Betka, Bruno, Dano, Miso; left out: -
+17:21:15 [CMP_ZOO_s0-nn-gru] fitting on the GPU, 60 epochs ...
+17:21:16 NN windows 2302, labels ['FIST', 'OPEN', 'REST', 'THUMB_UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+17:21:35 [CMP_ZOO_s0-nn-gru] saved (0m19s)
+17:21:35 done

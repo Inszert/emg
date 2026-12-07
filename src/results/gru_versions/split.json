@@ -1,0 +1,548 @@
+{
+ "held": [
+  {
+   "uid": "c09a8e6b",
+   "person": "Betka",
+   "label": "FIST",
+   "n": 151,
+   "sec": 3.0
+  },
+  {
+   "uid": "877b2350",
+   "person": "Betka",
+   "label": "FIST",
+   "n": 200,
+   "sec": 3.99
+  },
+  {
+   "uid": "183bee35",
+   "person": "Betka",
+   "label": "OPEN",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "f67b4b52",
+   "person": "Betka",
+   "label": "OPEN",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "70c43627",
+   "person": "Betka",
+   "label": "REST",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "662111e5",
+   "person": "Betka",
+   "label": "THUMB_UP",
+   "n": 57,
+   "sec": 1.12
+  },
+  {
+   "uid": "5819db52",
+   "person": "Betka",
+   "label": "THUMB_UP",
+   "n": 52,
+   "sec": 1.01
+  },
+  {
+   "uid": "c71f44a2",
+   "person": "Betka",
+   "label": "WAVE_LEFT",
+   "n": 151,
+   "sec": 3.02
+  },
+  {
+   "uid": "b7db78ca",
+   "person": "Betka",
+   "label": "WAVE_LEFT",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "00fcfa7b",
+   "person": "Betka",
+   "label": "WAVE_RIGHT",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "9225bcfe",
+   "person": "Betka",
+   "label": "WAVE_RIGHT",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "3a590ee6",
+   "person": "Bruno",
+   "label": "FIST",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "f569ed28",
+   "person": "Bruno",
+   "label": "FIST",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "8ca624cc",
+   "person": "Bruno",
+   "label": "OPEN",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "f5e3f0ca",
+   "person": "Bruno",
+   "label": "OPEN",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "f9d0509f",
+   "person": "Bruno",
+   "label": "REST",
+   "n": 151,
+   "sec": 2.99
+  },
+  {
+   "uid": "39fa95a2",
+   "person": "Bruno",
+   "label": "THUMB_UP",
+   "n": 151,
+   "sec": 3.02
+  },
+  {
+   "uid": "d30fba46",
+   "person": "Bruno",
+   "label": "THUMB_UP",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "554af100",
+   "person": "Bruno",
+   "label": "WAVE_LEFT",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "ada0c0c8",
+   "person": "Bruno",
+   "label": "WAVE_LEFT",
+   "n": 150,
+   "sec": 3.0
+  },
+  {
+   "uid": "646af73c",
+   "person": "Bruno",
+   "label": "WAVE_RIGHT",
+   "n": 151,
+   "sec": 3.0
+  },
+  {
+   "uid": "3d5c04d4",
+   "person": "Bruno",
+   "label": "WAVE_RIGHT",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "73fa3e47",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 156,
+   "sec": 3.11
+  },
+  {
+   "uid": "cfd33f44",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 168,
+   "sec": 3.35
+  },
+  {
+   "uid": "29cde9e0",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 164,
+   "sec": 3.27
+  },
+  {
+   "uid": "3e4540a4",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 162,
+   "sec": 3.22
+  },
+  {
+   "uid": "ea68be44",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 171,
+   "sec": 3.41
+  },
+  {
+   "uid": "e83e81a8",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 158,
+   "sec": 3.14
+  },
+  {
+   "uid": "c5e1f578",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 168,
+   "sec": 3.34
+  },
+  {
+   "uid": "a40f822b",
+   "person": "Dano",
+   "label": "DOWN",
+   "n": 170,
+   "sec": 3.39
+  },
+  {
+   "uid": "50f4784f",
+   "person": "Dano",
+   "label": "FIST",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "5f8f1637",
+   "person": "Dano",
+   "label": "FIST",
+   "n": 151,
+   "sec": 3.0
+  },
+  {
+   "uid": "4d858b88",
+   "person": "Dano",
+   "label": "OPEN",
+   "n": 201,
+   "sec": 4.01
+  },
+  {
+   "uid": "ffe8323a",
+   "person": "Dano",
+   "label": "OPEN",
+   "n": 201,
+   "sec": 4.01
+  },
+  {
+   "uid": "58c711cf",
+   "person": "Dano",
+   "label": "REST",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "da5a1517",
+   "person": "Dano",
+   "label": "THUMB_UP",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "69bda880",
+   "person": "Dano",
+   "label": "THUMB_UP",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "9416c97e",
+   "person": "Dano",
+   "label": "UP",
+   "n": 168,
+   "sec": 3.35
+  },
+  {
+   "uid": "4e9d1d53",
+   "person": "Dano",
+   "label": "UP",
+   "n": 166,
+   "sec": 3.32
+  },
+  {
+   "uid": "ebefd442",
+   "person": "Dano",
+   "label": "UP",
+   "n": 163,
+   "sec": 3.24
+  },
+  {
+   "uid": "6e166f60",
+   "person": "Dano",
+   "label": "UP",
+   "n": 164,
+   "sec": 3.27
+  },
+  {
+   "uid": "8932a053",
+   "person": "Dano",
+   "label": "UP",
+   "n": 159,
+   "sec": 3.17
+  },
+  {
+   "uid": "0e09fc61",
+   "person": "Dano",
+   "label": "UP",
+   "n": 161,
+   "sec": 3.21
+  },
+  {
+   "uid": "b2cb78eb",
+   "person": "Dano",
+   "label": "UP",
+   "n": 161,
+   "sec": 3.21
+  },
+  {
+   "uid": "a78da40e",
+   "person": "Dano",
+   "label": "UP",
+   "n": 172,
+   "sec": 3.43
+  },
+  {
+   "uid": "b4e48cc6",
+   "person": "Dano",
+   "label": "WAVE_LEFT",
+   "n": 200,
+   "sec": 3.99
+  },
+  {
+   "uid": "64c4fd66",
+   "person": "Dano",
+   "label": "WAVE_LEFT",
+   "n": 201,
+   "sec": 4.01
+  },
+  {
+   "uid": "e1f31aef",
+   "person": "Dano",
+   "label": "WAVE_RIGHT",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "dc877423",
+   "person": "Dano",
+   "label": "WAVE_RIGHT",
+   "n": 205,
+   "sec": 4.09
+  },
+  {
+   "uid": "65d4a874",
+   "person": "Miso",
+   "label": "FIST",
+   "n": 152,
+   "sec": 3.01
+  },
+  {
+   "uid": "eeefbe49",
+   "person": "Miso",
+   "label": "FIST",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "e7058bda",
+   "person": "Miso",
+   "label": "OPEN",
+   "n": 152,
+   "sec": 3.01
+  },
+  {
+   "uid": "cfbb730f",
+   "person": "Miso",
+   "label": "OPEN",
+   "n": 150,
+   "sec": 3.0
+  },
+  {
+   "uid": "1b6d405d",
+   "person": "Miso",
+   "label": "REST",
+   "n": 150,
+   "sec": 2.98
+  },
+  {
+   "uid": "27de1632",
+   "person": "Miso",
+   "label": "THUMB_UP",
+   "n": 151,
+   "sec": 3.02
+  },
+  {
+   "uid": "e362fc20",
+   "person": "Miso",
+   "label": "THUMB_UP",
+   "n": 150,
+   "sec": 2.99
+  },
+  {
+   "uid": "fe42f770",
+   "person": "Miso",
+   "label": "WAVE_LEFT",
+   "n": 151,
+   "sec": 3.01
+  },
+  {
+   "uid": "de54687a",
+   "person": "Miso",
+   "label": "WAVE_LEFT",
+   "n": 150,
+   "sec": 3.0
+  },
+  {
+   "uid": "114cd151",
+   "person": "Miso",
+   "label": "WAVE_RIGHT",
+   "n": 150,
+   "sec": 3.0
+  },
+  {
+   "uid": "0dab1b84",
+   "person": "Miso",
+   "label": "WAVE_RIGHT",
+   "n": 151,
+   "sec": 2.99
+  }
+ ],
+ "n_auto_clips": 70,
+ "auto_clash_with_held": [],
+ "auto_uids": [
+  "777d5b00",
+  "d8b59208",
+  "11f5ca28",
+  "bd03a21f",
+  "e80142e8",
+  "6aa8d643",
+  "9da052e0",
+  "88a3481d",
+  "9abad707",
+  "8627d298",
+  "cdfead4d",
+  "b9e12054",
+  "11fe1fe4",
+  "f607bf56",
+  "75ff630e",
+  "1bfe712a",
+  "98cc3fde",
+  "0e346980",
+  "b22f9066",
+  "3d14af27",
+  "55cbb4ed",
+  "742b7ff2",
+  "c341c0ce",
+  "272b994a",
+  "f7c6dda0",
+  "31472461",
+  "cdaf1139",
+  "fc7c0856",
+  "c2bbaa76",
+  "1f845d63",
+  "f1376eec",
+  "9d71c61c",
+  "c292ec83",
+  "a3f85a3e",
+  "94c337a6",
+  "4f5d4d39",
+  "20d9ce92",
+  "164c5b2a",
+  "8c96142b",
+  "f945bf8f",
+  "458b59e5",
+  "19ca8401",
+  "9247239c",
+  "4adf329f",
+  "fc1798c9",
+  "c76de20a",
+  "7cdca8f8",
+  "e5a77988",
+  "11e7dce1",
+  "b2bdbfd4",
+  "b262226d",
+  "27f3a7e0",
+  "5d65f619",
+  "11c8ada7",
+  "0bc4163d",
+  "acfd134b",
+  "98c329cf",
+  "21801d12",
+  "0cba0d8a",
+  "0abb72d8",
+  "72df2342",
+  "e39e4d70",
+  "cd9c1725",
+  "fbc7c25c",
+  "8034767e",
+  "9b9ff3ae",
+  "7b9d7282",
+  "877398df",
+  "00185e70",
+  "9e2abc79"
+ ],
+ "rule": "newest 2 original recordings per person+gesture (UP/DOWN 8, REST 1) of Dano/Betka/Bruno/Miso; auto-cut clips never held out; clips from the same free take as a held-out recording would be dropped from training",
+ "roots": {
+  "zoo": {
+   "files_copied": 501,
+   "people": [
+    "Barbora",
+    "Betka",
+    "Bruno",
+    "Dano",
+    "Miso"
+   ],
+   "dropped_labels": [
+    "DOWN",
+    "UP"
+   ]
+  },
+  "rv": {
+   "files_copied": 741,
+   "people": [
+    "Dano",
+    "Betka",
+    "Bruno",
+    "Miso"
+   ],
+   "dropped_labels": []
+  },
+  "rv1": {
+   "files_copied": 750,
+   "people": [
+    "Dano",
+    "Betka",
+    "Bruno",
+    "Miso"
+   ],
+   "dropped_labels": [
+    "DOWN",
+    "UP"
+   ]
+  },
+  "rv4": {
+   "files_copied": 951,
+   "people": [
+    "Dano",
+    "Betka",
+    "Bruno",
+    "Miso"
+   ],
+   "dropped_labels": []
+  }
+ }
+}

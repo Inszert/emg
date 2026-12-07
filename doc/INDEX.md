@@ -46,6 +46,7 @@ Súbory zostávajú na svojich miestach, lebo generátory v `src/tools/` do `doc
 - `ROBOT_CONTROL_V3_REPORT.html` – V3 s prechodmi a StickyDecoder, obsahuje aj sekciu V4
 - `ROBOT_CONTROL_V4.md` – dokumentácia V4 (kalibrácia V2, rezanie nahrávok, modely V4)
 - `ROBOT_CONTROL_V4_REPORT.html` – vizuálny report s animáciami (aj slovníček HMM/brána)
+- `ROBOT_CONTROL_CALIBRATION_V2_VISUAL.html` – kalibrácia V2 krok za krokom na skutočných signáloch (generuje `src/tools/make_calib_v2_visual.py`)
 - `ROBOT_CONTROL_GRU_VERSIONS.md` a `ROBOT_CONTROL_GRU_VERSIONS_REPORT.html` – teoretický prehľad verzií GRU (čisté, V1–V4W), bez nových meraní
 
 ## 6. Obrázky

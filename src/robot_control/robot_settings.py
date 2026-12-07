@@ -28,6 +28,9 @@ FIELDS = [
     ("ROBOT", "GRIP_MIN_INTERVAL_S", None, "Pause between gripper/sucker switches", "float", 0, 60, 0.5, "s"),
     ("PICTURE", "SIM_SPEED", "base_deg_s", "Simulation: turn speed", "float", 5, 360, 5, "deg/s"),
     ("PICTURE", "SIM_SPEED", "mm_s", "Simulation: move speed", "float", 5, 500, 5, "mm/s"),
+    ("SMOOTH MODE (while a gesture is held)", "SMOOTH_SPEED", "base_deg_s", "Turn speed", "float", 2, 120, 1, "deg/s"),
+    ("SMOOTH MODE (while a gesture is held)", "SMOOTH_SPEED", "mm_s", "Move speed", "float", 2, 200, 1, "mm/s"),
+    ("SMOOTH MODE (while a gesture is held)", "SMOOTH_MAX_LEAD_MM", None, "Real robot: target may run ahead by", "float", 5, 100, 1, "mm"),
     ("TARGET LIMITS (app)", "LIMITS", ("base_deg", 0), "Base angle min", "float", -136, 136, 1, "deg"),
     ("TARGET LIMITS (app)", "LIMITS", ("base_deg", 1), "Base angle max", "float", -136, 136, 1, "deg"),
     ("TARGET LIMITS (app)", "LIMITS", ("reach_mm", 0), "Reach min", "float", 100, 340, 1, "mm"),
@@ -178,6 +181,8 @@ def save(rc):
            "steps": {f"{g}|{k}": v for (g, k), v in steps.items()}}
     if getattr(rc, "DECODER", "hmm") != "hmm":            # default "hmm" is not stored
         out["decoder"] = rc.DECODER
+    if getattr(rc, "SMOOTH_MODE", False):                 # default off is not stored
+        out["smooth"] = True
     with open(PATH, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)
 
@@ -197,6 +202,7 @@ def load(rc):
         steps = {tuple(k.split("|", 1)): v for k, v in data.get("steps", {}).items()}
         if data.get("decoder") in ("hmm", "legacy"):
             rc.DECODER = data["decoder"]
+        rc.SMOOTH_MODE = bool(data.get("smooth", False))
     except (OSError, ValueError, TypeError) as exc:
         return [f"robot_settings.json ignored: {exc}"]
     full = {(f[1], f[2]): get_value(rc, f[1], f[2]) for f in FIELDS}

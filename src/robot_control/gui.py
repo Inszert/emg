@@ -7,7 +7,8 @@ import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QLineEdit,
+                               QMessageBox, QGridLayout, QHBoxLayout, QLabel,
                                QPlainTextEdit, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget,
                                QHeaderView, QAbstractItemView, QSizePolicy)
@@ -189,6 +190,38 @@ class ArmView(QWidget):
         p.drawEllipse(P(tg["reach"], tg["z"] + Z0), 10, 10)
 
 
+class StatusLabel(QLabel):
+    """One-line status text that never changes the layout.
+
+    A word-wrapped label in a squeezed column asks for a huge height (one word per
+    line), which pushed the whole window apart whenever the armband or the robot was
+    missing and the status line got long. This one is a fixed single line: long text
+    is cut with an ellipsis and the full text is in the tooltip."""
+
+    def __init__(self):
+        super().__init__()
+        self._full = ""
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.setMinimumWidth(50)
+        self.setFixedHeight(self.fontMetrics().height() + 4)
+
+    def setText(self, text):
+        if text == self._full:
+            return
+        self._full = text
+        self.setToolTip(text)
+        self._elide()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._elide()
+
+    def _elide(self):
+        shown = self.fontMetrics().elidedText(self._full.replace("\n", "  "),
+                                              Qt.ElideRight, max(self.width(), 50))
+        QLabel.setText(self, shown)
+
+
 def _card(title):
     box = QFrame(); box.setStyleSheet(f"QFrame{{background:{PANEL};border-radius:8px;}}")
     lay = QVBoxLayout(box)
@@ -210,15 +243,13 @@ class MainWindow(QWidget):
 
         # top bar
         bar = QHBoxLayout()
-        self.lbl_src = QLabel(); self.lbl_model = QLabel(); self.lbl_link = QLabel()
+        self.lbl_src = StatusLabel(); self.lbl_model = StatusLabel(); self.lbl_link = StatusLabel()
         for l in (self.lbl_src, self.lbl_model, self.lbl_link):
-            l.setStyleSheet(f"color:{MUTED};")
-            l.setWordWrap(True)                      # a long status line must never widen
-            l.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)   # the window
-        col = QVBoxLayout()
+            l.setStyleSheet(f"color:{MUTED};")       # one line each, elided, full text in tooltip
+        col = QVBoxLayout(); col.setSpacing(0)       # status lines: own full-width rows
         for l in (self.lbl_src, self.lbl_model, self.lbl_link):
             col.addWidget(l)
-        bar.addLayout(col, 1)
+        root.addLayout(col)
         self.btn_en = QPushButton(); self.btn_en.setCheckable(True)
         self.btn_en.clicked.connect(self._toggle_actions)
         self.btn_cal = QPushButton("CALIBRATE")
@@ -241,6 +272,12 @@ class MainWindow(QWidget):
             b.hide()
         self.btn_models = QPushButton("MODELS")
         self.btn_models.clicked.connect(self._open_models)
+        self.btn_smooth = QPushButton(); self.btn_smooth.setCheckable(True)
+        self.btn_smooth.setToolTip("SMOOTH mode ON: the arm moves continuously while a gesture is "
+                                   "active (or a TEST button is held) and stops when it ends.\n"
+                                   "OFF: the arm moves in steps (one step per gesture).\n"
+                                   "Speed: SETTINGS -> SMOOTH MODE. The choice is remembered.")
+        self.btn_smooth.clicked.connect(self._toggle_smooth)
         self.btn_dec = QPushButton()
         self.btn_dec.setToolTip("DECODER: how the model's answers become 'the gesture now'.\n"
                                 "HMM (default) = sticky HMM filter, faster and fewer phantoms.\n"
@@ -262,12 +299,29 @@ class MainWindow(QWidget):
         self.btn_pose = QPushButton("READ POSE")
         self.btn_pose.setToolTip("re-read the robot's real pose into the target")
         self.btn_pose.clicked.connect(ctl.recheck_pose)
-        row = [self.btn_rc_robot, self.btn_rc_myo, self.btn_rec, self.btn_en, self.btn_settings, self.btn_full, self.btn_models, self.btn_dec, self.btn_cal, self.btn_home, self.btn_clear]
+        self.btn_exit = QPushButton("EXIT")
+        self.btn_exit.setToolTip("close the application (the window has no title bar in full screen)")
+        self.btn_exit.setStyleSheet("background:#7f1d1d;font-weight:bold;")
+        self.btn_exit.clicked.connect(self.close)
+        # TWO rows, so nothing runs off the right edge of a smaller screen:
+        #   row 1 = the robot (left)  +  window size / EXIT (right, always visible)
+        #   row 2 = the application: settings, models, decoder, smooth, calibrate, history
+        row1 = [self.btn_rc_robot, self.btn_rc_myo, self.btn_rec, self.btn_en]
         if ctl.use_robot:
-            row = [self.btn_stop, self.btn_en, self.btn_hr, self.btn_pose, self.btn_alarm] + row
-        for b in row:
+            row1 = [self.btn_stop, self.btn_en, self.btn_hr, self.btn_pose, self.btn_alarm,
+                    self.btn_rc_robot, self.btn_rc_myo, self.btn_rec]
+        for b in row1:
             bar.addWidget(b)
+        bar.addStretch(1)
+        bar.addWidget(self.btn_full)
+        bar.addWidget(self.btn_exit)
         root.addLayout(bar)
+        bar2 = QHBoxLayout()
+        for b in (self.btn_settings, self.btn_models, self.btn_dec, self.btn_smooth,
+                  self.btn_cal, self.btn_home, self.btn_clear):
+            bar2.addWidget(b)
+        bar2.addStretch(1)
+        root.addLayout(bar2)
         self.banner = QLabel(""); self.banner.setAlignment(Qt.AlignCenter)
         bf = QFont(); bf.setPointSize(20); bf.setBold(True); self.banner.setFont(bf)
         self.banner.setStyleSheet("background:#1d4ed8;border-radius:8px;padding:12px;")
@@ -301,11 +355,45 @@ class MainWindow(QWidget):
             b.setToolTip(f"{g}: {action_words(a)}  -  runs exactly what the armband would do")
             b.setMinimumHeight(46)
             b.setStyleSheet(f"background:{colour(g).darker(220).name()};")
-            b.clicked.connect(lambda _c=False, g=g: ctl.trigger(g))
+            # steps: one click = one step.  SMOOTH mode: the arm moves while the button is held
+            b.clicked.connect(lambda _c=False, g=g: None if ctl.smooth else ctl.trigger(g))
+            b.pressed.connect(lambda g=g: ctl.hold_button(g) if ctl.smooth else None)
+            b.released.connect(lambda: ctl.release_button())
             grow.addWidget(b, n_btn // 5, n_btn % 5)
             n_btn += 1
         lay.addLayout(grow)
         left.addWidget(box)
+
+        # recordings: do the commands once, then PLAY repeats them in order
+        box, lay = _card("RECORDINGS  (record the commands once - PLAY repeats them in order)")
+        r1 = QHBoxLayout()
+        self.btn_rec_go = QPushButton("RECORD")
+        self.btn_rec_go.setToolTip("start recording: every command you give (armband gesture, "
+                                   "TEST button, HOME) is stored in order")
+        self.btn_rec_go.clicked.connect(self._rec_toggle)
+        self.btn_rec_drop = QPushButton("DISCARD")
+        self.btn_rec_drop.clicked.connect(lambda: ctl.discard_recording())
+        self.ed_rec_name = QLineEdit(); self.ed_rec_name.setPlaceholderText("name (optional)")
+        r1.addWidget(self.btn_rec_go); r1.addWidget(self.btn_rec_drop)
+        r1.addWidget(self.ed_rec_name, 1)
+        lay.addLayout(r1)
+        r2 = QHBoxLayout()
+        self.cmb_rec = QComboBox(); self.cmb_rec.setMinimumWidth(140)
+        self.cmb_rec.currentIndexChanged.connect(lambda _i: self._refresh_rec_info())
+        self.btn_play = QPushButton("PLAY"); self.btn_play.clicked.connect(self._rec_play)
+        self.btn_play_stop = QPushButton("STOP"); self.btn_play_stop.clicked.connect(
+            lambda: ctl.stop_play())
+        self.chk_loop = QCheckBox("LOOP")
+        self.btn_rec_del = QPushButton("DELETE"); self.btn_rec_del.clicked.connect(self._rec_delete)
+        for w in (self.cmb_rec,):
+            r2.addWidget(w, 1)
+        for w in (self.btn_play, self.btn_play_stop, self.chk_loop, self.btn_rec_del):
+            r2.addWidget(w)
+        lay.addLayout(r2)
+        self.lbl_recinfo = StatusLabel(); self.lbl_recinfo.setStyleSheet(f"color:{MUTED};")
+        lay.addWidget(self.lbl_recinfo)
+        left.addWidget(box)
+        self._fill_rec_combo()
 
         # middle: arm
         mid = QVBoxLayout(); body.addLayout(mid, 5)
@@ -320,10 +408,40 @@ class MainWindow(QWidget):
         self.arm_3d = Arm3DView(ctl.arm, rc)
         self.btn_view = QPushButton("2D VIEW")
         self.btn_view.clicked.connect(self._toggle_view)
+        # simulation scene: background + objects you can switch on / off and drag around
+        self.scene_row = QWidget()
+        svb = QVBoxLayout(self.scene_row); svb.setContentsMargins(0, 0, 0, 0); svb.setSpacing(4)
+        orow = QHBoxLayout(); svb.addLayout(orow)         # row 1: the objects (on / off)
+        srow = QHBoxLayout(); svb.addLayout(srow)         # row 2: background, add, reset, tool
+        self.chk_bg = QCheckBox("BACKGROUND")
+        self.chk_bg.setToolTip("table + wall behind the robot")
+        self.chk_bg.setChecked(self.arm_3d.bg_on)
+        self.chk_bg.toggled.connect(self.arm_3d.set_bg)
+        srow.addWidget(self.chk_bg)
+        lbl = QLabel("OBJECTS:"); lbl.setStyleSheet(f"color:{MUTED};")
+        orow.addWidget(lbl)
+        self.obj_box = QHBoxLayout(); orow.addLayout(self.obj_box)
+        orow.addStretch(1)
+        srow.addStretch(1)
+        for text, kind in (("+ CUBE", "cube"), ("+ CYLINDER", "cylinder")):
+            b = QPushButton(text); b.setToolTip("add a simulated object (max 6)")
+            b.clicked.connect(lambda _c=False, k=kind: self.arm_3d.add_object(k))
+            srow.addWidget(b)
+        b = QPushButton("RESET OBJECTS"); b.setToolTip("back to the default objects and places")
+        b.clicked.connect(self.arm_3d.reset_objects)
+        srow.addWidget(b)
+        self.btn_tool = QPushButton()
+        self.btn_tool.setToolTip("simulation only: switch the tool between SUCTION and GRIPPER. "
+                                 "With the tool ON next to an object it picks it up; OFF drops it.")
+        self.btn_tool.clicked.connect(self._toggle_tool)
+        srow.addWidget(self.btn_tool)
+        self.arm_3d.on_scene_change = self._rebuild_objects
+        self._rebuild_objects()
         if rc.SHOW_SIMULATION:
             lay.addWidget(self.arm_3d, 1)
             lay.addWidget(self.arm_view, 1)
             self.arm_view.hide()
+            lay.addWidget(self.scene_row)
             lay.addWidget(self.btn_view)
         self.lbl_pose = QLabel(); self.lbl_pose.setStyleSheet(f"color:{MUTED};")
         self.lbl_pose.setWordWrap(True)
@@ -380,6 +498,10 @@ class MainWindow(QWidget):
 
     def _home_robot(self):
         from PySide6.QtWidgets import QMessageBox
+        c = self.ctl
+        if not (c.use_robot and c.link.state == "connected"):
+            c.home_robot()                  # nothing real can move: no question, just go home
+            return
         r = QMessageBox.question(
             self, "Home the robot",
             "The arm will MOVE to its home position.\n\nIs the workspace clear "
@@ -389,8 +511,134 @@ class MainWindow(QWidget):
             self.ctl.home_robot()
             self.ctl.recheck_pose()
 
+    # -- recordings --------------------------------------------------------------
+    def _fill_rec_combo(self, select=None):
+        cur = select or self.cmb_rec.currentText()
+        self.cmb_rec.blockSignals(True)
+        self.cmb_rec.clear()
+        self.cmb_rec.addItems(self.ctl.recordings.names())
+        if cur:
+            i = self.cmb_rec.findText(cur)
+            if i >= 0:
+                self.cmb_rec.setCurrentIndex(i)
+        self.cmb_rec.blockSignals(False)
+        self._refresh_rec_info()
+
+    def _rec_toggle(self):
+        c = self.ctl
+        if not c.rec_active:
+            c.start_recording()
+        else:
+            saved = c.stop_recording(self.ed_rec_name.text())
+            self.ed_rec_name.clear()
+            self._fill_rec_combo(saved)
+
+    def _rec_play(self):
+        name, c = self.cmb_rec.currentText(), self.ctl
+        if not name:
+            return
+        if c.plays_on_real_robot:                 # a simulated recording on the REAL arm
+            if c.link.alarm:
+                QMessageBox.warning(self, "Robot alarm", "The robot reports an ALARM - clear it first.")
+                return
+            d = c.start_distance(name)
+            ans = QMessageBox.question(
+                self, "Play on the REAL robot",
+                f"Play '{name}' on the REAL robot?\n\n"
+                f"The arm first moves to the recording's start pose "
+                f"({d:.0f} mm from where it is now), then runs "
+                f"{len(c.recordings.get(name)['steps'])} commands in order"
+                f"{' (LOOP)' if self.chk_loop.isChecked() else ''}.\n"
+                f"Keep the area clear. STOP aborts it.")
+            if ans != QMessageBox.Yes:
+                return
+        elif c.use_robot and c.link.state == "connected" and not c.enabled:
+            QMessageBox.information(self, "Simulation only",
+                                    "The robot is connected but ACTIONS are OFF, so this plays in "
+                                    "the simulation only. Click ACTIONS to run it on the real robot.")
+        c.play(name, loop=self.chk_loop.isChecked())
+
+    def _rec_delete(self):
+        name = self.cmb_rec.currentText()
+        if name and QMessageBox.question(self, "Delete recording",
+                                         f"Delete the recording '{name}'?") == QMessageBox.Yes:
+            self.ctl.recordings.delete(name)
+            self._fill_rec_combo()
+
+    def _refresh_rec_info(self):
+        from recordings import steps_text
+        c = self.ctl
+        if c.rec_active:
+            txt = f"RECORDING - {len(c.rec_steps)} commands: " + steps_text(c.rec_steps)
+        elif c.play_state:
+            ps = c.play_state
+            txt = (f"PLAYING {'ON THE REAL ROBOT' if ps.get('real') else 'in simulation'}: "
+                   f"'{ps['name']}' - command {min(max(ps['i'], 0), len(ps['steps']))}"
+                   f"/{len(ps['steps'])}" + ("  (loop)" if ps["loop"] else ""))
+        else:
+            rec = c.recordings.get(self.cmb_rec.currentText())
+            txt = (f"{len(rec['steps'])} commands: " + steps_text(rec["steps"])) if rec else \
+                "no recording yet - press RECORD, give the commands, then STOP + SAVE"
+        self.lbl_recinfo.setText(txt)
+        busy_rec, busy_play = c.rec_active, bool(c.play_state)
+        self.btn_rec_go.setText("STOP + SAVE" if busy_rec else "RECORD")
+        self.btn_rec_go.setStyleSheet("background:#991b1b;font-weight:bold;" if busy_rec else "")
+        self.btn_rec_go.setEnabled(not busy_play)
+        self.btn_rec_drop.setVisible(busy_rec)
+        has = bool(self.cmb_rec.count())
+        self.btn_play.setEnabled(has and not busy_rec and not busy_play)
+        self.btn_play.setText("PLAY ON ROBOT" if c.plays_on_real_robot else "PLAY")
+        self.btn_play_stop.setEnabled(busy_play)
+        self.btn_rec_del.setEnabled(has and not busy_rec and not busy_play)
+        self.cmb_rec.setEnabled(not busy_rec and not busy_play)
+
+    def _calibration_age_text(self):
+        """The LAST saved calibration is used automatically at every start (nothing to press
+        after a restart with the band still on). Say so, and how old it is."""
+        now = time.time()
+        if now - getattr(self, "_cal_age_t", 0.0) > 5.0:
+            self._cal_age_t = now
+            txt = " (last saved one - used automatically)"
+            try:
+                import datetime
+                from emg_app import calibration as cal
+                cfg = self.ctl.cfg
+                rec = cal.load_calibration(cfg.DATA_FOLDER, cfg.PERSON_ID) or {}
+                made = datetime.datetime.fromisoformat(str(rec.get("created_iso", "")))
+                age_h = (datetime.datetime.now(made.tzinfo) - made).total_seconds() / 3600.0
+                age = f"{age_h:.0f} h" if age_h < 48 else f"{age_h / 24:.0f} days"
+                txt = f" (last saved one, {age} old - used automatically"
+                txt += "; band put on again? press CALIBRATE)" if age_h > 8 else ")"
+            except Exception:
+                pass
+            self._cal_age_txt = txt
+        return getattr(self, "_cal_age_txt", "")
+
+    def _toggle_tool(self):
+        rc, c = self.rc, self.ctl
+        if not c.sim_only:
+            return
+        rc.END_EFFECTOR = "gripper" if getattr(rc, "END_EFFECTOR", "gripper") == "suction" else "suction"
+        c.arm.grip_closed = False
+        self.arm_3d.held = None
+
+    def _rebuild_objects(self):
+        """One checkbox per simulated object (on = it is in the scene)."""
+        while self.obj_box.count():
+            w = self.obj_box.takeAt(0).widget()
+            if w is not None:
+                w.setParent(None); w.deleteLater()
+        for i, o in enumerate(self.arm_3d.objects):
+            cb = QCheckBox(o["name"])
+            cb.setChecked(o["on"])
+            cb.setStyleSheet(f"QCheckBox{{color:{o['color']};font-weight:bold;}}")
+            cb.setToolTip("show / hide it. Drag it with the mouse in the 3D view to move it.")
+            cb.toggled.connect(lambda on, i=i: self.arm_3d.set_object_on(i, on))
+            self.obj_box.addWidget(cb)
+
     def _toggle_view(self):
         three = self.arm_3d.isVisible()
+        self.scene_row.setVisible(not three)
         self.arm_3d.setVisible(not three)
         self.arm_view.setVisible(three)
         self.btn_view.setText("3D VIEW" if three else "2D VIEW")
@@ -413,6 +661,14 @@ class MainWindow(QWidget):
         self.ctl.decoder = type(self.ctl.decoder)(self.rc)      # fresh state, no stale posterior
         self.ctl.gate.to_rest(time.perf_counter())
         self._refresh_decoder_button()
+        try:
+            RS.save(self.rc)
+        except OSError:
+            pass
+
+    def _toggle_smooth(self, on):
+        import robot_settings as RS
+        self.ctl.set_smooth(on)
         try:
             RS.save(self.rc)
         except OSError:
@@ -462,6 +718,7 @@ class MainWindow(QWidget):
         dt, self._t = now - self._t, now
         c = self.ctl
         c.tick(min(dt, 0.2))
+        self.arm_3d.step(min(dt, 0.2))             # tool carries / drops simulated objects
         self._refresh()
 
     def _refresh(self):
@@ -472,6 +729,8 @@ class MainWindow(QWidget):
                                f"{c.model_text}   ({c.rate:.1f} answers/s)")
         cal, cl = c.calib, c.classifier
         note = getattr(cl, "calibration_note", "")
+        if note:
+            note += self._calibration_age_text()
         self.lbl_model.setText(self.lbl_model.text() + (f"   |   calibration: {note}" if note else ""))
         self.btn_cal.setEnabled(c.calib.active or c.can_calibrate)
         if c.calib.active and (self._dlg_cal is None or not self._dlg_cal.isVisible()):
@@ -531,6 +790,15 @@ class MainWindow(QWidget):
         self.btn_rc_myo.setText("RECONNECTING ..." if c._reconnecting["armband"] else "RECONNECT ARMBAND")
         self.btn_rc_myo.setEnabled(not c._reconnecting["armband"])
         self.arm_view.update(); self.arm_3d.update()
+        self.btn_smooth.blockSignals(True)
+        self.btn_smooth.setChecked(c.smooth)
+        self.btn_smooth.setText("SMOOTH: ON" if c.smooth else "SMOOTH: OFF")
+        self.btn_smooth.setStyleSheet("background:#166534;" if c.smooth else "")
+        self.btn_smooth.blockSignals(False)
+        suc = getattr(rc, "END_EFFECTOR", "gripper") == "suction"
+        self.btn_tool.setText("TOOL: SUCTION" if suc else "TOOL: GRIPPER")
+        self.btn_tool.setEnabled(bool(c.sim_only))
+        self._refresh_rec_info()
         self._fill_table()
         self._fill_log()
 

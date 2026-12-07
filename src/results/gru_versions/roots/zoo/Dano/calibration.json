@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "person_id": "Dano",
+  "session_id": "",
+  "created_unix": 1796398249.632141,
+  "created_iso": "2026-12-04T16:30:49.632",
+  "emg_mode": "filtered",
+  "fs": 49.844011606911295,
+  "channel_names": [
+    "CH1",
+    "CH2",
+    "CH3",
+    "CH4",
+    "CH5",
+    "CH6",
+    "CH7",
+    "CH8"
+  ],
+  "rest": [
+    63.0,
+    50.0,
+    55.5,
+    29.0,
+    49.0,
+    38.0,
+    24.0,
+    26.0
+  ],
+  "reference": [
+    1257.4020618556701,
+    638.168794220203,
+    127.69662921348315,
+    252.8237885462555,
+    569.3830508474576,
+    605.894972067039,
+    940.7379679144385,
+    464.6130837716602
+  ],
+  "rest_level": 41.8125,
+  "reference_level": 607.0900435545259,
+  "contrast": 14.519343343606,
+  "target_level": 600.0,
+  "n_rest_samples": 150,
+  "n_effort_samples": 3158,
+  "rest_percentile": 50.0,
+  "effort_percentile": 95.0,
+  "source": "robot_control_gesture_sweep_v2",
+  "notes": "",
+  "device": "Myo armband",
+  "arm_worn_on": "right",
+  "handedness": "right",
+  "calibration_version": 2,
+  "method_v2": "templates (no classifier to refine against)",
+  "v2_accepted": true,
+  "v2_reason": "V2 is at least as good as V1 on held-out holds",
+  "v2_loho": null,
+  "v2_gain": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "v2_holds": 22,
+  "v1_fallback": {
+    "rest": [
+      63.0,
+      50.0,
+      55.5,
+      29.0,
+      49.0,
+      38.0,
+      24.0,
+      26.0
+    ],
+    "reference": [
+      1000.5,
+      849.5,
+      651.3999999999999,
+      462.6000000000001,
+      976.4,
+      1079.85,
+      1038.6499999999999,
+      640.5
+    ]
+  },
+  "gesture_sweep": {
+    "gestures": [
+      "DOWN",
+      "FIST",
+      "OPEN",
+      "THUMB_UP",
+      "UP",
+      "WAVE_LEFT",
+      "WAVE_RIGHT"
+    ],
+    "version": 2
+  }
+}

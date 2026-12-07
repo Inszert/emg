@@ -35,6 +35,13 @@ class ArmModel:
         self.grip_shown = self.grip_closed
         self.live = False            # True: `shown` is the REAL robot's pose
         self._grip_t = -1e9          # when the gripper / sucker last switched
+        self.sim_free_grip = False   # True while only simulating (set by the controller)
+
+    def settled(self, tol_deg=0.6, tol_mm=0.8) -> bool:
+        """The drawn arm has reached the target (a recording waits for this between steps)."""
+        s, t = self.shown, self.target
+        return (abs(s["base"] - t["base"]) <= tol_deg and abs(s["reach"] - t["reach"]) <= tol_mm
+                and abs(s["z"] - t["z"]) <= tol_mm)
 
     def reset(self):
         s = self.rc.START_POSE
@@ -87,6 +94,8 @@ class ArmModel:
             want = (not self.grip_closed) if grip == "toggle" else grip == "close"
             what = "suction" if getattr(self.rc, "END_EFFECTOR", "gripper") == "suction" else "gripper"
             gap = float(getattr(self.rc, "GRIP_MIN_INTERVAL_S", 5.0) or 0.0)
+            if self.sim_free_grip:
+                gap = 0.0                  # pure simulation: no real valve to protect
             wait = gap - (time.monotonic() - self._grip_t)
             if want != self.grip_closed and wait > 0:
                 parts.append(f"{what} NOT switched - wait {wait:.1f} s (min pause {gap:g} s)")
@@ -99,6 +108,32 @@ class ArmModel:
                 else:
                     parts.append("gripper " + ("closed" if self.grip_closed else "open"))
         return ", ".join(parts) or "-"
+
+    def nudge(self, action: dict, dt: float, speed: dict) -> bool:
+        """SMOOTH mode: move the target a little along the action's direction (the sign of
+        its base / reach / z step) at `speed` (deg/s, mm/s). Same limits and joint limits as
+        apply(). Returns True when the target actually moved."""
+        moved = False
+        for key, tkey, sp in (("base_deg", "base", "base_deg_s"), ("reach_mm", "reach", "mm_s"),
+                              ("z_mm", "z", "mm_s")):
+            d = action.get(key)
+            if not d:
+                continue
+            old = self.target[tkey]
+            new = clamp(old + math.copysign(float(speed[sp]) * dt, float(d)), *self.limits[key])
+            self.target[tkey] = new
+            if self.joint_problems(self.target["base"], self.target["reach"], self.target["z"]):
+                self.target[tkey] = old                  # would need a joint past its limit
+            elif abs(new - old) > 1e-9:
+                moved = True
+        return moved
+
+    def lead_mm(self) -> float:
+        """How far the target is ahead of the drawn / real arm (mm, rough)."""
+        th, sh = math.radians(self.target["base"]), math.radians(self.shown["base"])
+        tx, ty = self.target["reach"] * math.cos(th), self.target["reach"] * math.sin(th)
+        sx, sy = self.shown["reach"] * math.cos(sh), self.shown["reach"] * math.sin(sh)
+        return math.sqrt((tx - sx) ** 2 + (ty - sy) ** 2 + (self.target["z"] - self.shown["z"]) ** 2)
 
     # -- geometry --------------------------------------------------------
     def cartesian(self):

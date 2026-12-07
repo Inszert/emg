@@ -1,0 +1,13 @@
+{
+ "updated": 1796401433.005487,
+ "started": 1796401432.9944267,
+ "rows": {
+  "CMP_V3_s0-nn-gru": {
+   "state": "training",
+   "started": 1796401433.0048463,
+   "seconds": null,
+   "eta_s": null
+  }
+ },
+ "prep_s": 0.007322072982788086
+}

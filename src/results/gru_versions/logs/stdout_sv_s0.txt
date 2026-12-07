@@ -1,0 +1,6 @@
+17:21:40 CMP_SV: people Dano, Betka, Bruno, Miso; left out: -
+17:21:40 [CMP_SV_s0-nn-gru] fitting on the GPU, 60 epochs ...
+[warn] could not load C:\Users\danie\OneDrive\Počítač\EMG\src\results\gru_versions\roots\rv\Dano\adaptation_signal.npz: 'emg is not a file in the archive'
+17:21:40 NN windows 2495, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+17:21:56 [CMP_SV_s0-nn-gru] saved (0m15s)
+17:21:56 done

@@ -1,0 +1,8 @@
+127.0.0.1 - - [04/Dec/2026 17:19:28] "GET /mock_report.html HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 17:19:31] "GET /mock_report.html HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 17:19:31] code 404, message File not found
+127.0.0.1 - - [04/Dec/2026 17:19:31] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [04/Dec/2026 17:19:58] "GET /mock_report.html HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 17:20:05] "GET /mock_report.html HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 17:20:12] "GET /mock_report.html HTTP/1.1" 200 -
+127.0.0.1 - - [04/Dec/2026 17:20:25] "GET /mock_report.html HTTP/1.1" 200 -
