@@ -42,6 +42,7 @@ Súbory zostávajú na svojich miestach, lebo generátory v `src/tools/` do `doc
 
 ## 5. Robot control (MIMO ČLÁNKU)
 
+- `src/robot_control/README.md` – **aplikácia robot control**: gestá → pohyby, okno, simulácia, nahrávky, smooth mód, skutočný robot a bezpečnosť (snímky `doc/images/robot_*.png` generuje `src/tools/make_robot_screens.py`)
 - `ROBOT_CONTROL_V2_REPORT.md` – V2: gestá UP/DOWN, viac sweepov
 - `ROBOT_CONTROL_V3_REPORT.html` – V3 s prechodmi a StickyDecoder, obsahuje aj sekciu V4
 - `ROBOT_CONTROL_V4.md` – dokumentácia V4 (kalibrácia V2, rezanie nahrávok, modely V4)

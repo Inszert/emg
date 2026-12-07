@@ -37,6 +37,9 @@ Full list, with how to turn each on and off: [`../doc/FEATURES.md`](../doc/FEATU
   START NN (reuse the last calibration only after a restart), and retrain all /
   only the selected models when something is out of date
 - App icon; `../doc/sdk_myo.md` for a new band; install guides for Windows and Linux
+- **Robot control**: the recognised gestures drive a Dobot Magician and a 3D simulation of
+  it, with recordings you can replay, a smooth mode and automatic COM-port search
+  ([`robot_control/README.md`](robot_control/README.md))
 
 ## Quick start
 
@@ -64,6 +67,7 @@ decisions: [`../doc/NOTES.md`](../doc/NOTES.md).
 - [The two models: ML vote and neural net](#the-two-models-ml-vote-and-neural-net)
 - [Using it day to day](#using-it-day-to-day)
 - [The honesty machinery](#the-honesty-machinery)
+- [Robot control](#robot-control)
 - [Safety rules](#safety-rules)
 - [Where things live](#where-things-live)
 - [Documentation](#documentation)
@@ -298,6 +302,39 @@ when the badge is green.
 
 ---
 
+## Robot control
+
+The recognised gestures can move a **Dobot Magician** suction-cup arm. It is a separate
+application in [`robot_control/`](robot_control/README.md) that reuses this package's
+signal path unchanged (the armband driver, the wearer's calibration, the same models), and
+adds a decoder, a gate and the robot link:
+
+```powershell
+python robot_control\run_robot_control.py                  # armband + saved models
+python robot_control\run_robot_control.py --source manual  # no armband: TEST GESTURE buttons
+```
+
+![The robot-control window](../doc/images/robot_main.png)
+
+- **A 3D simulation always runs**, so it works with no robot and no armband: a
+  Magician-shaped arm that picks up, carries and stacks objects.
+- **Recordings**: record the commands once, replay them in order, also on the real robot.
+- **Smooth mode**: the arm moves while a gesture is held and stops when it ends.
+- **The real robot** is reached through a small 32-bit helper (`bridge32.py`, Dobot's DLL is
+  32-bit); the Dobot and the armband dongle are found on whichever COM port they are on.
+- Safety: nothing moves the real robot until ACTIONS is switched on; limits and joint limits
+  are enforced and STOP aborts the queue.
+
+![A cube picked up with the suction](../doc/images/robot_sim_pick.png)
+
+Everything about it, including the gesture table, the window, the safety rules and the file
+map: [`robot_control/README.md`](robot_control/README.md). The robot models, calibration V2 and
+the measurements are in `../doc/ROBOT_CONTROL_V4.md` and the HTML reports next to it. A map of
+the **whole project**, with a description of every file, is `../floorplan/index.html` (open it
+in a browser).
+
+---
+
 ## Safety rules
 
 Invariants. Breaking one is a bug, not a trade-off.
@@ -327,6 +364,7 @@ Invariants. Breaking one is a bug, not a trade-off.
 emg_dataset_tool.py   the entry point: python emg_dataset_tool.py
 emg_app/              the application package (module map: emg_app/README.md)
 training/             trainers, job runner, NN worker, the comb test
+robot_control/        gestures -> Dobot Magician + 3D simulation (robot_control/README.md)
 tools/                report and screenshot generators
 tests/                runnable check scripts
 doc/                 every other document
@@ -347,6 +385,8 @@ datasets/ models/ exports/
 | `training/nn_ml_comb_test.py` | the ML + NN combination search ([`../doc/COMB_TEST.md`](../doc/COMB_TEST.md)) |
 | `tools/make_ui_guide.py` | regenerates the annotated screenshots in `../doc/images/` |
 | `tools/bench_models.py` | times both models per live window, on real recordings |
+| `robot_control/` | the robot application: engine (decoder + gate), controller, 3D simulation, recordings, calibration V1/V2, and the link to the real Dobot (`robot_link.py` + `bridge32.py`) |
+| `tools/make_robot_screens.py` | regenerates the robot-control screenshots in `../doc/images/` |
 | `legacy/` | the **retired** `train_torch.py`, the original `myo.py` demo and `test_myo.py` monitor |
 | `datasets/` | recorded data (`_`-prefixed folders are never discovered) |
 | `models/` | the models, specs, the panel, timestamped archives, `reports/`, `comb_test/` |
@@ -384,6 +424,9 @@ datasets/ models/ exports/
 | [`../doc/DATA_MAP.md`](../doc/DATA_MAP.md) | every saved result, where it is, and which question it answers -- start here when writing a report |
 | [`../doc/PUBLICATION_CHECK.md`](../doc/PUBLICATION_CHECK.md) | the check of the paper (`publication.tex`) against the data: what was corrected, added, left open |
 | [`../doc/UI_REVIEW.md`](../doc/UI_REVIEW.md) | the theme-layer UI review and what was fixed |
+| [`robot_control/README.md`](robot_control/README.md) | **the robot application**: gestures to moves, the window, the simulation, recordings, smooth mode, the real robot and its safety rules |
+| [`../doc/ROBOT_CONTROL_V4.md`](../doc/ROBOT_CONTROL_V4.md) | robot models V1-V4, the decoder, calibration V2 (internal notes, not part of the article) |
+| [`../floorplan/index.html`](../floorplan/index.html) | an interactive map of the whole code base with a description of every file |
 | [`tests/README.md`](tests/README.md) | the check scripts; three need the armband |
 
 ---
