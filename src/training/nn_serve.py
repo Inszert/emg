@@ -38,6 +38,11 @@
      {"cmd": "ping"}
      {"cmd": "adapt", "mean": [..8..], "std": [..8..]}   per-person statistics
      {"cmd": "adapt", "mean": null}                       back to the stored ones
+     {"cmd": "templates", "labels": [...], "templates": [[..8..] x G], "eps": 1.5}
+                                       the wearer's V3 templates, for nets whose
+                                       checkpoint says input "v3_templates"
+     {"cmd": "templates", "templates": null}              forget them (such a net
+                                       then REFUSES every window)
      {"cmd": "quit"}
 
  SEVERAL MODELS, ONE WORKER (2026-10-27): `--model` may be given more than once.
@@ -48,6 +53,14 @@
  which differ. With one `--model` nothing changes: the same lines as before.
  `adapt` only affects a net trained with per-person adaptation
  (`adaptation.mode == "person"` in its checkpoint); the others ignore it.
+
+ A net trained with the V3 input (`input: "v3_templates"`, nn_arch `gru_v3`) needs the
+ wearer's per-gesture templates besides the window. The engine sends them once after
+ NNMETA (and again when the calibration changes); until then, and after
+ `templates: null`, such a net answers every window with a non-fatal NNERR
+ "needs the wearer's V3 templates" -- it never guesses. Nets with the plain input
+ ignore the command. The input itself is built by emg_app.features.nn_v3_input, the same
+ function the trainer calls.
 
  EOF on stdin is also "quit": if the application dies, the worker goes with
  it rather than sitting on a GPU context forever.
@@ -84,6 +97,16 @@ def emit(prefix: str, payload: dict) -> None:
         sys.stdout.flush()
     except (OSError, ValueError):
         pass
+
+
+def _features():
+    """emg_app.features (numpy only, no Qt, no torch), found from the project root."""
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from emg_app import features
+    return features
 
 
 def resolve_device(requested: str):
@@ -148,6 +171,53 @@ class Member:
         self.meta = {}
         self.name = ""
         self.kind = "?"
+        self.input = "window"           # or "v3_templates"
+        self.template_labels = []
+        self.templates = None           # (G, C) float64, set by the `templates` command
+        self.eps = None
+
+    @property
+    def needs_templates(self):
+        return self.input == "v3_templates"
+
+    def set_templates(self, labels, templates, eps):
+        """Validate and store the wearer's templates in THIS net's label order."""
+        t = np.asarray(templates, dtype=np.float64)
+        want = self.template_labels
+        if t.ndim != 2 or t.shape[0] != len(labels) or t.shape[1] != self.n_channels:
+            raise ValueError(f"templates have shape {t.shape}, expected "
+                             f"({len(labels)}, {self.n_channels})")
+        if sorted(labels) != sorted(want):
+            raise ValueError(f"the templates are for {sorted(labels)} but {self.name} was "
+                             f"trained with {sorted(want)}")
+        if not np.all(np.isfinite(t)) or np.any(t < 0):
+            raise ValueError("templates must be finite and non-negative")
+        eps = float(eps)
+        if not np.isfinite(eps) or eps <= 0:
+            raise ValueError("eps must be a positive number")
+        order = [list(labels).index(g) for g in want]
+        self.templates, self.eps = t[order], eps
+
+    def prepare_batch(self, blocks, table=None, index=None):
+        """
+        (N, win, C) calibrated windows -> what the net takes. The plain input is the checkpoint's
+        scaler; the V3 input is emg_app.features.nn_v3_input (shared with the trainer).
+        `table`/`index` override the stored templates (the offline comparison tool gives every
+        person their own).
+        """
+        blocks = np.asarray(blocks, dtype=np.float32)
+        if not self.needs_templates:
+            mean, std = self.override if self.override is not None \
+                else (self.mean, self.std)
+            return ((np.log1p(np.abs(blocks)) - mean) / std).astype(np.float32)
+        if table is None:
+            if self.templates is None:
+                raise ValueError(
+                    f"{self.name} needs the wearer's V3 templates and none were sent. "
+                    f"Calibrate with V3 (CALIBRATE, version V3) and restart the net.")
+            table, index = self.templates, None
+        feats = _features()
+        return feats.nn_v3_input(blocks, table, self.mean, self.std, index=index, eps=self.eps)
 
     def scale(self, block):
         """The checkpoint's own scaler (or the person's, if adapted)."""
@@ -223,13 +293,20 @@ class Server:
                 f"the checkpoint's scaler has {mean.size} values for "
                 f"{n_channels} channels")
 
+        input_kind = str(payload.get("input") or "window")
+        if input_kind not in ("window", "v3_templates"):
+            raise RuntimeError(f"unknown input {input_kind!r} in the checkpoint; this worker "
+                               f"knows 'window' and 'v3_templates'")
+        template_labels = [str(x) for x in payload.get("template_labels") or []]
+        if input_kind == "v3_templates" and not template_labels:
+            raise RuntimeError("the checkpoint needs V3 templates but names no template labels")
         model = nn_arch.build(str(payload.get("kind", "tcn")),
                               n_channels, len(labels), win_samples,
                               hidden=int(payload.get("hidden",
                                                      nn_arch.HIDDEN)),
                               dropout=float(payload.get("dropout",
                                                         nn_arch.DROPOUT)),
-                              seed=0)
+                              seed=0, n_templates=len(template_labels))
         #  strict=True on purpose. A shape or name mismatch means nn_arch and
         #  the checkpoint disagree about the net, and a net loaded loosely
         #  answers confidently with some layers left at their initialisation.
@@ -243,6 +320,12 @@ class Server:
                      or f"NN-{m.kind}")
         m.adapts = ((payload.get("adaptation") or {}).get("mode")
                     == "person")
+        m.input, m.template_labels = input_kind, template_labels
+        m.n_channels = n_channels
+        try:
+            m.eps = float(payload["eps"]) if "eps" in payload else None
+        except (TypeError, ValueError):
+            m.eps = None
         m.meta = {k: v for k, v in payload.items()
                   if k not in ("state_dict", "scaler")}
         m.labels, m.win_samples, m.n_channels = labels, win_samples, n_channels
@@ -289,10 +372,11 @@ class Server:
         #  (CLAUDE.md section 8e) and CUDA does the same thing. Paying it here
         #  means no live window eats it and the first latency figure the panel
         #  shows is a real one.
-        warm = np.zeros((1, self.win_samples, self.n_channels),
-                        dtype=np.float32)
         with torch.no_grad():
             for m in self.members:
+                width = (nn_arch.v3_width(self.n_channels, len(m.template_labels))
+                         if m.needs_templates else self.n_channels)
+                warm = np.zeros((1, self.win_samples, width), dtype=np.float32)
                 m.model(torch.from_numpy(warm).to(self.device))
 
         stats = self.payload_meta.get("stats") or {}
@@ -316,6 +400,11 @@ class Server:
             "data": payload.get("data"),
             "load_ms": round((time.perf_counter() - t0) * 1000.0, 1),
         }
+        needy = [m for m in self.members if m.needs_templates]
+        if needy:
+            meta["input"] = "v3_templates"
+            meta["template_labels"] = list(needy[0].template_labels)
+            meta["needs_templates"] = True
         if len(self.members) > 1:
             #  The first net's numbers describe THAT net, not the vote.
             meta["stats"] = {"model_name": "soft vote: " + " + ".join(
@@ -350,6 +439,17 @@ class Server:
                 n += 1
         return {"adapted": n}
 
+    def set_templates(self, labels, templates, eps) -> dict:
+        """The wearer's V3 templates for every member that needs them (None clears them)."""
+        needy = [m for m in self.members if m.needs_templates]
+        if templates is None:
+            for m in needy:
+                m.templates = None
+            return {"templates": 0}
+        for m in needy:
+            m.set_templates([str(x) for x in labels], templates, eps)
+        return {"templates": len(needy)}
+
     def answer(self, window) -> dict:
         """One window -> probabilities. Shape is checked, never reshaped."""
         import torch
@@ -372,7 +472,7 @@ class Server:
         with torch.no_grad():
             for m in self.members:
                 logits = m.model(torch.from_numpy(
-                    m.scale(block)[None, ...]).to(self.device))
+                    m.prepare_batch(block[None, ...])).to(self.device))
                 per_member.append(
                     torch.softmax(logits, dim=1)[0].cpu().numpy())
         probabilities = np.mean(per_member, axis=0)
@@ -429,6 +529,18 @@ def main(argv=None) -> int:
                                 "ms": 0.0,
                                 **server.adapt(request.get("mean"),
                                                request.get("std"))})
+            except Exception as exc:               # noqa: BLE001
+                emit("NNERR ", {"id": request.get("id"),
+                                "error": f"{type(exc).__name__}: {exc}",
+                                "fatal": False})
+            continue
+        if command == "templates":
+            try:
+                emit("NNOUT ", {"id": request.get("id"), "probs": [],
+                                "ms": 0.0,
+                                **server.set_templates(request.get("labels") or [],
+                                                       request.get("templates"),
+                                                       request.get("eps"))})
             except Exception as exc:               # noqa: BLE001
                 emit("NNERR ", {"id": request.get("id"),
                                 "error": f"{type(exc).__name__}: {exc}",

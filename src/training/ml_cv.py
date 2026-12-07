@@ -33,7 +33,16 @@ def build_windows(root, calib_mode, setup=None, exclude_persons=()):
         root, persons=None, exclude_codes=NN.EXCLUDE_SETS["no_errors"],
         exclude_persons=exclude_persons)
     people = sorted({r.person_id for r in recs})
-    cal, filled, used = T.training_calibrations(root, calib_mode, recs, people)
+    v3_info = None
+    if setup.get("feature_set") == "v3":
+        #  Calibration V3: derived per-gesture templates beside rest/reference (see
+        #  calibration_v2.training_calibrations_v3). The held-out person's template recordings
+        #  are listed in D["template_uids"]: leave them out when SCORING that person.
+        from emg_app import calibration_v2 as V2
+        cal, filled, used, v3_info = V2.training_calibrations_v3(
+            root, calib_mode, recs, people, template_labels=setup.get("template_labels"))
+    else:
+        cal, filled, used = T.training_calibrations(root, calib_mode, recs, people)
     win = max(4, int(round(setup["window_s"] * TM.MODEL_FS)))
     step = max(1, int(round(win * (1.0 - setup["overlap"]))))
     labels = sorted({r.label for r in recs})
@@ -66,7 +75,19 @@ def build_windows(root, calib_mode, setup=None, exclude_persons=()):
             "calibration": {"mode": calib_mode if cal else "off",
                             "subjects": sorted(cal), "filled": filled,
                             "records": used},
-            "window_samples": win, "step": step}
+            "window_samples": win, "step": step,
+            "v3": v3_info,
+            "template_uids": (set().union(*v3_info["template_uids"].values())
+                              if v3_info and v3_info["template_uids"] else set())}
+
+
+def score_mask(D):
+    """Windows that may be SCORED for a V3 model: not cut from the recordings the held-out
+    person's templates were built from (all True without V3)."""
+    uids = D.get("template_uids") or set()
+    if not uids:
+        return np.ones(len(D["y"]), dtype=bool)
+    return np.asarray([u not in uids for u in D["uid"]], dtype=bool)
 
 
 def featurize(W, cals, setup=None):

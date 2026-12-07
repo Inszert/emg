@@ -40,6 +40,79 @@ def nn_input_block(block: np.ndarray, cal: dict = None) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------
+# The NEURAL NET input that carries calibration V3 ("v3_templates")
+# ------------------------------------------------------------------------------
+# `nn_input_block()` above stays the contract for every old net. A net whose
+# checkpoint says `input: "v3_templates"` additionally sees, per window:
+#
+#     cols 0 .. C-1        the usual window: log1p(|x|) standardised with the
+#                          checkpoint's scaler (exactly what an old net gets)
+#     cols C .. 2C-1       per time step, the log-ratio of every channel to the
+#                          geometric mean of the channels (CLR): the pattern
+#                          between channels, amplitude divided out
+#     cols 2C .. 2C+3G-1   the window against the wearer's G gesture templates,
+#                          the SAME numbers the V3 ML model gets
+#                          (template_features_batch: cosine, CLR distance,
+#                          log level ratio), constant over time -- the net
+#                          reads them from the first row and fuses them after
+#                          its recurrent part
+#
+# ONE implementation: training (training/nn_v3.py), the live worker
+# (training/nn_serve.py) and the comparison tool all call nn_v3_input().
+NN_INPUT_V3 = "v3_templates"
+
+
+def nn_v3_width(n_channels: int, n_templates: int) -> int:
+    """Columns of the v3_templates input (training/nn_arch.v3_width must agree)."""
+    return 2 * int(n_channels) + 3 * int(n_templates)
+
+
+def step_clr_batch(X: np.ndarray, eps: float = None) -> np.ndarray:
+    """(N, T, C) calibrated windows -> (N, T, C): log-ratio of each channel to the channel mean."""
+    e = v3_eps() if eps is None else float(eps)
+    lm = np.log(np.abs(np.asarray(X, dtype=np.float64)) + e)
+    return lm - lm.mean(axis=2, keepdims=True)
+
+
+def nn_v3_input(calibrated, templates, mean, std, index=None, eps: float = None) -> np.ndarray:
+    """
+    Calibrated windows (N, T, C) in counts -> the v3_templates net input (N, T, 2C + 3G) float32.
+
+    `templates` is (G, C) -- the same wearer for every window -- or a table (K, G, C) together with
+    `index` (N,) saying which row each window uses (training: one row per wearer / sweep).
+    `mean`/`std` are the checkpoint's scaler: (C,) or one row per window (N, C) when adapted.
+    A wearer without templates cannot be featurised: the caller must have refused before this.
+    """
+    X = np.asarray(calibrated, dtype=np.float64)
+    if X.ndim == 2:
+        X = X[None]
+    n = X.shape[0]
+    tm = np.asarray(templates, dtype=np.float64)
+    if tm.ndim == 2:
+        tm, index = tm[None], np.zeros(n, dtype=np.int64)
+    elif index is None:
+        raise ValueError("a table of templates needs an index per window")
+    index = np.asarray(index, dtype=np.int64)
+    if index.shape != (n,):
+        raise ValueError(f"index has shape {index.shape}, expected ({n},)")
+    if not np.all(np.isfinite(tm)):
+        raise ValueError("v3 templates are not finite")
+    e = v3_eps() if eps is None else float(eps)
+    mean = np.asarray(mean, dtype=np.float64)
+    std = np.asarray(std, dtype=np.float64)
+    mean = mean[:, None, :] if mean.ndim == 2 else mean.reshape(1, 1, -1)
+    std = std[:, None, :] if std.ndim == 2 else std.reshape(1, 1, -1)
+    scaled = (np.log1p(np.abs(X)) - mean) / std
+    clr = step_clr_batch(X, e)
+    side = np.zeros((n, tm.shape[1] * 3), dtype=np.float64)
+    for k in np.unique(index):
+        sel = np.flatnonzero(index == k)
+        side[sel] = template_features_batch(X[sel], tm[k], e)
+    side = np.broadcast_to(side[:, None, :], (n, X.shape[1], side.shape[1]))
+    return np.concatenate([scaled, clr, side], axis=2).astype(np.float32)
+
+
+# ------------------------------------------------------------------------------
 # Feature extraction
 # ------------------------------------------------------------------------------
 
@@ -194,6 +267,118 @@ def extract_level_features(window: np.ndarray, fs: float = None) -> np.ndarray:
     ]).astype(np.float32)
 
 
+# ------------------------------------------------------------------------------
+# Calibration V3 family ("v3"): relations between channels, the trend in time,
+# and the window against the wearer's own per-gesture templates.
+# ------------------------------------------------------------------------------
+# Measured offline in doc/ROBOT_CONTROL_CALIBRATION_V3_DESIGN.md. Everything
+# here works on a window that is ALREADY calibrated and band-passed (that is
+# what model_feature_vector hands over), so absolute scale is mostly divided
+# out and what is left is the PATTERN. The batched functions are the single
+# implementation; the one-window functions call them with a batch of one, so
+# the two can never drift apart (tests/test_calibration_v3.py).
+
+V3_EPS_FRACTION = 0.02          # floor inside every log/ratio = this * target / 8
+V3_PATTERN_FEATURES = ["clr", "share", "rank", "cv", "slope", "half"]   # per channel
+V3_GLOBAL_FEATURES = ["total_log", "focality"]
+V3_TEMPLATE_FEATURES = ["tmpl_cos", "tmpl_clr", "tmpl_lvl"]            # per template
+
+
+def v3_eps(target: float = None) -> float:
+    """The floor used inside every log/ratio of the v3 family (1.5 at target 600)."""
+    target = float(cfg.CALIBRATION_TARGET_LEVEL if target is None else target)
+    return V3_EPS_FRACTION * target / 8.0
+
+
+def pattern_features_batch(X: np.ndarray, eps: float = None) -> np.ndarray:
+    """(N, win, C) calibrated windows -> (N, 6C + C(C-1)/2 + 2) pattern features."""
+    X = np.asarray(X, dtype=np.float64)
+    e = v3_eps() if eps is None else float(eps)
+    mag = np.abs(X)
+    n_win, n, c = mag.shape
+    m = mag.mean(1)
+    lm = np.log(m + e)
+    clr = lm - lm.mean(1, keepdims=True)
+    tot = m.sum(1, keepdims=True)
+    share = m / np.maximum(tot, 1e-9)
+    rank = np.argsort(np.argsort(m, 1), 1) / max(c - 1.0, 1.0)
+    xc = mag - m[:, None, :]
+    sd = np.sqrt((xc ** 2).mean(1)) + 1e-6
+    z = xc / sd[:, None, :]
+    corr_all = np.einsum("ntc,ntd->ncd", z, z) / n
+    iu = np.triu_indices(c, 1)
+    corr = corr_all[:, iu[0], iu[1]]
+    cv = mag.std(1) / (m + e)
+    tt = np.arange(n) - (n - 1) / 2.0
+    denom = max(float((tt ** 2).sum()), 1e-12)
+    slope = (np.einsum("t,ntc->nc", tt, mag) / denom) * n / (m + e)
+    h = n // 2
+    half = np.log((mag[:, h:].mean(1) + e) / (mag[:, :h].mean(1) + e))
+    foc = m.max(1) / np.maximum(m.mean(1), 1e-9)
+    return np.concatenate([clr, share, rank, corr, cv, slope, half,
+                           np.c_[np.log1p(tot[:, 0]), foc]], axis=1)
+
+
+def template_features_batch(X: np.ndarray, templates: np.ndarray,
+                            eps: float = None) -> np.ndarray:
+    """
+    (N, win, C) windows + (G, C) templates -> (N, 3G): cosine to each template,
+    CLR distance to each, and the log level ratio to each.
+    """
+    X = np.asarray(X, dtype=np.float64)
+    tm = np.asarray(templates, dtype=np.float64)
+    if tm.ndim != 2 or tm.shape[1] != X.shape[2]:
+        raise ValueError(
+            f"v3 templates are {tm.shape[-1] if tm.ndim else '?'} channels wide, "
+            f"the window has {X.shape[2]}")
+    e = v3_eps() if eps is None else float(eps)
+    m = np.abs(X).mean(1)
+    mn = m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-9)
+    tn = tm / (np.linalg.norm(tm, axis=1, keepdims=True) + 1e-9)
+    cos = mn @ tn.T
+    lm = np.log(m + e)
+    lm -= lm.mean(1, keepdims=True)
+    lt = np.log(tm + e)
+    lt -= lt.mean(1, keepdims=True)
+    d = np.sqrt(((lm[:, None, :] - lt[None]) ** 2).sum(2))
+    lr = np.log((m.sum(1)[:, None] + e) / (tm.sum(1)[None] + e))
+    return np.concatenate([cos, d, lr], axis=1)
+
+
+def extract_pattern_features(block: np.ndarray, eps: float = None) -> np.ndarray:
+    """One calibrated, band-passed window -> the pattern features (78 at 8 channels)."""
+    x = np.asarray(block, dtype=np.float64)
+    if x.ndim == 1:
+        x = x[:, None]
+    return pattern_features_batch(x[None], eps)[0].astype(np.float32)
+
+
+def extract_template_features(block: np.ndarray, templates: np.ndarray,
+                              eps: float = None) -> np.ndarray:
+    """One calibrated, band-passed window + (G, C) templates -> (3G,) features."""
+    x = np.asarray(block, dtype=np.float64)
+    if x.ndim == 1:
+        x = x[:, None]
+    return template_features_batch(x[None], templates, eps)[0].astype(np.float32)
+
+
+def pattern_feature_names(n_channels: int = None,
+                          template_labels=None) -> List[str]:
+    """Names of the v3 vector: pattern block, then 3 columns per template label."""
+    c = int(cfg.N_CHANNELS if n_channels is None else n_channels)
+    chans = cfg.channel_names_for(c)
+    names: List[str] = []
+    for feat in V3_PATTERN_FEATURES[:3]:
+        names.extend(f"{ch}_{feat}" for ch in chans)
+    names.extend(f"corr_{i + 1}_{j + 1}" for i in range(c) for j in range(i + 1, c))
+    for feat in V3_PATTERN_FEATURES[3:]:
+        names.extend(f"{ch}_{feat}" for ch in chans)
+    names.extend(V3_GLOBAL_FEATURES)
+    for feat in V3_TEMPLATE_FEATURES:
+        names.extend(f"{feat}_{lab}" for lab in (template_labels or []))
+    return names
+
+
 def extract_all_features(window: np.ndarray, fs: float = None,
                          include_freq: bool = True) -> np.ndarray:
     """Classic shape features plus the amplitude/profile features."""
@@ -250,6 +435,18 @@ def model_feature_vector(window: np.ndarray, representation: str = "raw",
         #  identically -- the whole reason this function is shared.
         block = bandpass_filter(block, fs)
 
+    if feature_set == "v3":
+        #  `block` is already calibrated and band-passed. The templates travel
+        #  inside the RESOLVED calibration (resolve_calibration(...,
+        #  template_labels=...)); without them there is nothing to compare
+        #  against and the model refuses rather than guessing.
+        tm = (calibration or {}).get("templates")
+        if tm is None:
+            raise ValueError("v3 features need a V3 calibration (per-gesture "
+                             "templates); this wearer has none")
+        eps = (calibration or {}).get("eps")
+        return np.concatenate([extract_pattern_features(block, eps),
+                               extract_template_features(block, tm, eps)])
     if feature_set == "level":
         return extract_level_features(block, fs)
     if feature_set == "both":
@@ -259,7 +456,8 @@ def model_feature_vector(window: np.ndarray, representation: str = "raw",
 
 def model_feature_names(feature_set: str = "level",
                         include_freq: bool = True,
-                        n_channels: int = None) -> List[str]:
+                        n_channels: int = None,
+                        template_labels=None) -> List[str]:
     """
     The names of what `model_feature_vector()` returns, in order.
 
@@ -268,6 +466,8 @@ def model_feature_names(feature_set: str = "level",
     count against them, which is what turns a channel-count mismatch into a
     refusal at load time instead of confident nonsense at 7 Hz.
     """
+    if feature_set == "v3":
+        return pattern_feature_names(n_channels, template_labels)
     if feature_set == "level":
         return level_feature_names(n_channels)
     if feature_set == "both":

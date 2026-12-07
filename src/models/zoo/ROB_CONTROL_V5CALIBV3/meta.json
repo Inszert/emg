@@ -1,0 +1,73 @@
+{
+ "id": "ROB_CONTROL_V5CALIBV3",
+ "family": "nn",
+ "name": "ROB_CONTROL_V5CALIBV3 NN-gru",
+ "kind": "gru",
+ "description": "ROB_CONTROL_V5CALIBV3: CALIBRATION V3 model. Net on the calibrated windows exactly as V4W2 (V3 changes the net only through its training: gain + arm-swing artefact augmentation, 12 of the wearer's real sweeps). Recipe of ROB_CONTROL_V4W2: 0.7 s windows, all data incl. WAVE_RIGHT, transitions, stitched streams. Trained on Dano, Betka, Bruno, Miso; not cross-validated across people. Not yet tested live.",
+ "file": "model.pt",
+ "sidecar": "model.json",
+ "params": 4585,
+ "size_bytes": 24397,
+ "scores": {
+  "window_acc": null,
+  "window_acc_std": null,
+  "macro_f1": null,
+  "vote_acc": null,
+  "per_person": {},
+  "seeds": 1,
+  "seed_std": null,
+  "protocol": "NOT cross-validated across people: fitted once on all windows of Dano, Betka, Bruno, Miso. POINT and FINGERS_IN_HLAFWAY exist for Dano only.",
+  "n_people": 4,
+  "cross_validated": false,
+  "recording_grouped_cv": null
+ },
+ "latency_ms": 0.5678500165231526,
+ "latency_note": "batch of 1 on CUDA, synchronised, machine not idle",
+ "setup": {
+  "window_s": 0.7,
+  "overlap": 0.75
+ },
+ "trained_with": {
+  "augment": [
+   "gain",
+   "artifact"
+  ],
+  "adapt": false,
+  "calibration": "affine"
+ },
+ "compat": {
+  "labels": [
+   "DOWN",
+   "FIST",
+   "OPEN",
+   "REST",
+   "THUMB_UP",
+   "UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ],
+  "window_s": 0.7,
+  "win_samples": 42,
+  "n_channels": 8,
+  "calibration_mode": "affine"
+ },
+ "n_windows": 159756,
+ "created_iso": "2026-12-07T17:21:43.286",
+ "rob_control": "V5CALIBV3",
+ "trained_on_persons": [
+  "Dano",
+  "Betka",
+  "Bruno",
+  "Miso"
+ ],
+ "data_digest": "57f1590cc33a5012",
+ "calibration_v3": {
+  "feature_set": "calibrated windows (nn_input_block, unchanged)",
+  "template_labels": null,
+  "augment": [
+   "gain",
+   "artifact"
+  ],
+  "needs_v3_record": false
+ }
+}

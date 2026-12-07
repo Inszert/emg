@@ -433,7 +433,7 @@ def compute_banner(info):
 
 def train_one(model, X_train, y_train, device, epochs, n_classes,
               class_weights=None, seed=RANDOM_STATE, log=None,
-              augmenter=None, scale_stats=None):
+              augmenter=None, scale_stats=None, input_fn=None):
     """
     Fit on the training fold. No validation split, no early stopping.
 
@@ -443,6 +443,11 @@ def train_one(model, X_train, y_train, device, epochs, n_classes,
     per-channel vectors `(C,)` or one row per window `(n, C)` (per-person
     adaptation). With `augmenter=None` this function is exactly what it was:
     `X_train` is already scaled and nothing is touched.
+
+    `input_fn(xb_raw, idx) -> tensor` (training/nn_v3.py) replaces the scaling step for a net
+    whose input is more than the calibrated window (the V3 input): `X_train` is then the raw
+    calibrated window, augmented if `augmenter` is given, then handed to `input_fn`. With
+    `input_fn=None` (every existing caller) nothing changes.
 
     Early stopping on the held-out fold is fitting the test set, so the epoch
     count is fixed and printed instead. AdamW + cosine decay + a little label
@@ -489,7 +494,12 @@ def train_one(model, X_train, y_train, device, epochs, n_classes,
             if idx.numel() < 2:
                 continue
             optimiser.zero_grad(set_to_none=True)
-            if augmenter is None:
+            if input_fn is not None:
+                xb = Xt[idx]
+                if augmenter is not None:
+                    xb = augmenter(xb)
+                xb = input_fn(xb, idx)
+            elif augmenter is None:
                 xb = Xt[idx]
             else:
                 xb = augmenter(Xt[idx])

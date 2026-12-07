@@ -769,8 +769,14 @@ def feature_vector(window, representation, include_freq, feature_set,
                                   include_freq, MODEL_FS, calibration)
 
 
+#  Calibration V3 ("v3" feature family): the template order, eps and who was filled in, set once
+#  in main() when the pinned setup asks for it. Empty = every other feature set, unchanged.
+V3_INFO = {"labels": [], "eps": None, "filled": {}, "template_uids": {}}
+
+
 def feature_names_for(feature_set, include_freq):
-    return T.model_feature_names(feature_set, include_freq)
+    return T.model_feature_names(feature_set, include_freq,
+                                 template_labels=V3_INFO["labels"] or None)
 
 
 def build_dataset(recs, window_s, overlap, representation, include_freq,
@@ -1579,8 +1585,25 @@ def main(argv=None):
     #  Every training wearer is calibrated from their own recordings (one
     #  method, one scale -- T.training_calibrations), falling back to the
     #  saved record, then to the mean of the others. In memory only.
-    cal_table, cal_filled, cal_records = T.training_calibrations(
-        args.root, cal_requested, all_recs, people)
+    if (spec.get("setup") or {}).get("feature_set") == "v3":
+        #  V3: every training wearer also gets DERIVED templates (their own recordings, k per
+        #  gesture), exactly as a live 3-hold calibration builds them. Needs the affine scale.
+        from emg_app import calibration_v2 as _V2
+        cal_table, cal_filled, cal_records, _v3 = _V2.training_calibrations_v3(
+            args.root, cal_requested, all_recs, people)
+        V3_INFO.update(labels=list(_v3["labels"]), filled=_v3["filled"],
+                       template_uids=_v3["template_uids"],
+                       eps=next((c["eps"] for c in cal_table.values() if "eps" in c), None))
+        print("\nV3 features    : templates for "
+              f"{len(_v3['template_uids'])} wearer(s), labels {', '.join(V3_INFO['labels'])}")
+        print("                 filled from other wearers: "
+              f"{ {p: f for p, f in _v3['filled'].items() if f} or 'none'}")
+        print("                 WARNING: the sweep scores include each wearer's template "
+              "recordings (k per gesture),\n                 so they are optimistic. For an "
+              "honest number score without them (V3_INFO['template_uids']).")
+    else:
+        cal_table, cal_filled, cal_records = T.training_calibrations(
+            args.root, cal_requested, all_recs, people)
     cal_missing = [p for p in people if p not in cal_table]
     #  The payload must record what was DONE, not what was asked for. With a
     #  mode set but no usable calibration for anybody, nothing is applied --
@@ -2402,6 +2425,8 @@ def main(argv=None):
         "features": True,
         "feature_set": best["feature_set"],
         "freq_features": best["freq_features"],
+        **({"template_labels": list(V3_INFO["labels"]), "eps": V3_INFO["eps"],
+            "templates_filled": V3_INFO["filled"]} if V3_INFO["labels"] else {}),
         "window_samples": meta["window_samples"],
         "feature_names": feature_names_for(best["feature_set"],
                                            best["freq_features"]),

@@ -391,7 +391,7 @@ class NNClassifier:
 
     def reload_calibration(self):
         e = self.engine
-        e._load_calibration(e.calibration_mode)
+        e.reload_calibration()      # also hands a V3-input net its new templates
         e.reset()
 
     def submit(self, emg, t):

@@ -31,6 +31,7 @@ FIELDS = [
     ("SMOOTH MODE (while a gesture is held)", "SMOOTH_SPEED", "base_deg_s", "Turn speed", "float", 2, 120, 1, "deg/s"),
     ("SMOOTH MODE (while a gesture is held)", "SMOOTH_SPEED", "mm_s", "Move speed", "float", 2, 200, 1, "mm/s"),
     ("SMOOTH MODE (while a gesture is held)", "SMOOTH_MAX_LEAD_MM", None, "Real robot: target may run ahead by", "float", 5, 100, 1, "mm"),
+    ("SMOOTH MODE (while a gesture is held)", "SMOOTH_GAP_S", None, "Gap between gestures kept moving", "float", 0.0, 2.0, 0.05, "s"),
     ("TARGET LIMITS (app)", "LIMITS", ("base_deg", 0), "Base angle min", "float", -136, 136, 1, "deg"),
     ("TARGET LIMITS (app)", "LIMITS", ("base_deg", 1), "Base angle max", "float", -136, 136, 1, "deg"),
     ("TARGET LIMITS (app)", "LIMITS", ("reach_mm", 0), "Reach min", "float", 100, 340, 1, "mm"),
@@ -61,6 +62,7 @@ def snapshot_defaults(rc):
     if _DEFAULTS is None:
         names = {f[1] for f in FIELDS} | {"GESTURE_ACTIONS"}
         _DEFAULTS = {n: copy.deepcopy(getattr(rc, n)) for n in names}
+        _DEFAULTS["CALIBRATION_V3"] = bool(getattr(rc, "CALIBRATION_V3", False))
     return _DEFAULTS
 
 
@@ -164,6 +166,7 @@ def current(rc):
 
 
 def reset_defaults(rc):
+    rc.CALIBRATION_V3 = bool((_DEFAULTS or {}).get("CALIBRATION_V3", False))   # the switch's default
     d = _DEFAULTS or {}
     for name, v in d.items():
         cur = getattr(rc, name)
@@ -183,6 +186,8 @@ def save(rc):
         out["decoder"] = rc.DECODER
     if getattr(rc, "SMOOTH_MODE", False):                 # default off is not stored
         out["smooth"] = True
+    if getattr(rc, "CALIBRATION_V3", False):              # default off is not stored
+        out["calib_v3"] = True
     with open(PATH, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)
 
@@ -203,6 +208,8 @@ def load(rc):
         if data.get("decoder") in ("hmm", "legacy"):
             rc.DECODER = data["decoder"]
         rc.SMOOTH_MODE = bool(data.get("smooth", False))
+        if "calib_v3" in data:                             # absent = whatever robot_config.py says
+            rc.CALIBRATION_V3 = bool(data["calib_v3"])
     except (OSError, ValueError, TypeError) as exc:
         return [f"robot_settings.json ignored: {exc}"]
     full = {(f[1], f[2]): get_value(rc, f[1], f[2]) for f in FIELDS}

@@ -43,6 +43,7 @@ Full list, with how to turn each on and off: [`../doc/FEATURES.md`](../doc/FEATU
 
 ## Quick start
 
+- **New PC, everything from scratch** (git, Python, drivers, torch, armband, robot): [`../doc/INSTALL_NEW_PC.md`](../doc/INSTALL_NEW_PC.md)
 - Windows: [`../doc/install_windows.md`](../doc/install_windows.md)
 - Linux: [`../doc/install_linux.md`](../doc/install_linux.md)
 - Myo SDK / protocol notes: [`../doc/sdk_myo.md`](../doc/sdk_myo.md)

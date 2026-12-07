@@ -70,6 +70,9 @@ USE_SAVED_SELECTION = True
 CALIBRATION_GESTURES = None  # None = the recorder's list (all gestures except REST),
                              # or e.g. ["FIST", "OPEN", "WAVE_LEFT"]
 CALIBRATE_AT_START = False   # True = begin the sweep as soon as the band is live
+CALIBRATION_V3 = False       # True = offer calibration V3 (templates per gesture + a MOVE AT REST check)
+                             # in the CALIBRATE window. Also a tick box in SETTINGS and CALIBRATE. It
+                             # only helps a model trained with the "v3" feature family (not trained yet).
 
 # =============================================================================
 # 3. WHEN A RECOGNISED GESTURE COUNTS
@@ -92,9 +95,9 @@ HMM_REST_STAY = 0.93        # REST continues
 # (legacy decoder: use MIN_CONFIDENCE 0.65, STABLE_PREDICTIONS 3, CONFIRM_S 0.3)
 # "fast" profile: STABLE_PREDICTIONS = 1, CONFIRM_S = 0.0  (~0.2 s quicker, still no wrong fires
 #  on the held-out test, but the least tolerant of a noisy band).
-MIN_CONFIDENCE = 0.5        # below this the answer is treated as REST
-STABLE_PREDICTIONS = 2      # same gesture this many answers in a row before it counts
-CONFIRM_S = 0.15            # ...AND it must stay above MIN_CONFIDENCE for at least this long
+MIN_CONFIDENCE = 0.7        # below this the answer is treated as REST
+STABLE_PREDICTIONS = 4      # same gesture this many answers in a row before it counts
+CONFIRM_S = 0.2            # ...AND it must stay above MIN_CONFIDENCE for at least this long
                             # (seconds). Both rules apply: the longer one decides.
 PREDICTION_TIMEOUT_S = 2.0  # no fresh answer for this long -> REST (robot holds)
 
@@ -127,8 +130,8 @@ GESTURE_ACTIONS = {
 # take them out of this tuple and the armband controls them too.
 BUTTON_ONLY = ()
 
-COOLDOWN_S = 0.8        # minimum wait after ANY action before the next one
-SAME_GESTURE_WAIT_S = 2.0   # the SAME gesture may count again only this long (seconds) after
+COOLDOWN_S = 0.0        # minimum wait after ANY action before the next one
+SAME_GESTURE_WAIT_S = 1.3   # the SAME gesture may count again only this long (seconds) after
                         # it last counted, even if you went through REST in between.
                         # A different gesture is only held back by COOLDOWN_S.
 REPEAT_S = 1.2          # gesture HELD: repeat its step every this many seconds.
@@ -174,12 +177,16 @@ SIM_SPEED = {"base_deg_s": 70.0, "mm_s": 90.0}      # how fast the picture moves
 
 # SMOOTH MODE (switch: SMOOTH button in the window). OFF = the arm moves in STEPS (one step
 # per gesture, repeated every REPEAT_S). ON = while a gesture is HELD the target moves
-# continuously at SMOOTH_SPEED and stops the moment the gesture ends (or the TEST button is
-# released). Gripper / suction / HOME still happen once per gesture.
+# continuously at SMOOTH_SPEED, changes direction WITHOUT stopping when another gesture follows,
+# and stops when the gestures end (or the TEST button is released). Gripper / suction / HOME still happen once per gesture.
 SMOOTH_MODE = False
 SMOOTH_SPEED = {"base_deg_s": 25.0, "mm_s": 35.0}   # how fast the TARGET moves while held
 SMOOTH_MAX_LEAD_MM = 30.0       # real robot: the target never runs further than this ahead of
                                 # the arm's real position (so it stops soon after you let go)
+SMOOTH_GAP_S = 0.4              # a gesture followed by another one (even through a brief REST from
+                                # the decoder) is ONE continuous movement: the robot is stopped only
+                                # when nothing took over within this many seconds. A direct switch
+                                # A -> B never stops it. 0 = stop at the first REST.
 
 # =============================================================================
 # 6. THE REAL ROBOT  (second Python, 32-bit, because Dobot's DLL is 32-bit)
@@ -198,7 +205,8 @@ DOBOT_SDK_DIR = r"C:\Users\danie\OneDrive\Počítač\example_files\example_files
                                 # folder with DobotDllType.py + DobotDll.dll + Qt DLLs
 BRIDGE_SERIAL = ""                   # "" = find the Dobot on whatever COM port it is on (recommended).
                                      # Or "COM5" to try that port FIRST (the others are still tried).
-BRIDGE_SPEED_PERCENT = 10       # robot speed ratio 1-100. Start LOW.
+BRIDGE_SPEED_PERCENT = 50       # robot speed ratio 1-100. 50 = medium-fast (every hardware test so
+                                # far ran at 10-40): on a new set-up lower it, hand at the power switch.
 BRIDGE_HOME_AT_START = False    # True = the arm homes (moves!) when the helper starts.
                                 # Otherwise use the HOME ROBOT button when the arm is clear.
 END_EFFECTOR = "suction"        # "suction" (your robot) | "gripper" | "none".

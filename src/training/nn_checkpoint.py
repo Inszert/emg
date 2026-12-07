@@ -16,6 +16,9 @@ are defined here so the two trainers cannot drift apart; what goes inside
                   per-person standardised inputs, else {"mode": "off"}; the
                   worker only lets `adapt` statistics reach such a net
     augmentation  names of the augmentations used in training ([] = none)
+    input         (optional) "v3_templates": the net also reads the wearer's V3 templates
+                  (emg_app.features.nn_v3_input), with template_labels / n_templates / eps.
+                  Absent = the plain calibrated window, as in every earlier checkpoint
     data          dataset fingerprint (is the model up to date?)
     stats         scores, protocol, provenance
 """
@@ -35,8 +38,9 @@ FORMAT = "emg_nn_v1"
 def build_payload(model, *, kind, labels, n_channels, win, window_s, overlap,
                   model_fs, hidden, dropout, mean, std, applied_mode,
                   requested_mode, calibration_subjects, root, stats,
-                  device_info, adaptation=None, augmentation=None):
-    return {
+                  device_info, adaptation=None, augmentation=None,
+                  input_spec=None):
+    payload = {
         "format": FORMAT,
         "kind": kind,
         "architecture": nn_arch.DESCRIPTIONS.get(kind, ""),
@@ -70,6 +74,12 @@ def build_payload(model, *, kind, labels, n_channels, win, window_s, overlap,
         "created": datetime.now().isoformat(timespec="seconds"),
         "created_iso": T.iso_time(time.time()),
     }
+    if input_spec:
+        #  Only nets whose input is more than the calibrated window carry these keys, so an
+        #  old checkpoint is byte-for-byte what it always was: {"input": "v3_templates",
+        #  "template_labels": [...], "n_templates": G, "eps": float}.
+        payload.update(dict(input_spec))
+    return payload
 
 
 def save_payload(payload, path, archive=True):

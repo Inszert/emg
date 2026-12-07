@@ -86,9 +86,24 @@ class MeanProba:
         return np.argmax(self.predict_proba(X), axis=1)
 
 
+class FitVote(MeanProba):
+    """
+    A soft vote that is FITTED together (the V3 robot ML model: extra trees + random forest in one
+    saved estimator). `fit` fits every member on the same rows; afterwards it is a MeanProba, so
+    LivePredictor needs nothing new (it only calls predict_proba). Lives here, not in a trainer
+    script, so a saved model can be unpickled by the application.
+    """
+
+    def fit(self, X, y):
+        for member in self.members:
+            member.fit(X, y)
+        self.classes_ = np.asarray(self.members[0].classes_)
+        return self
+
+
 #  What two payloads must agree on to be averaged (see zoo.COMPAT_KEYS).
 _VOTE_FIELDS = ("labels", "fs", "window_s", "window_samples", "representation",
-                "feature_set", "freq_features")
+                "feature_set", "freq_features", "template_labels")
 
 
 def _vote_problem(payloads, names):
@@ -156,6 +171,7 @@ class LivePredictor:
         self.fs = nominal_rate()
         self.representation = "raw"
         self.feature_set = "level"
+        self.template_labels: List[str] = []          # "v3" models: the template order
         self.freq_features = True
         # The per-wearer calibration this model was FITTED with, and the
         # resolved calibration of whoever is wearing the band now. If the
@@ -228,6 +244,7 @@ class LivePredictor:
             "window_samples", max(4, round(self.window_s * self.fs))))
         self.representation = payload.get("representation", "raw")
         self.feature_set = payload.get("feature_set", "level")
+        self.template_labels = [str(x) for x in (payload.get("template_labels") or [])]
         self.freq_features = bool(payload.get("freq_features", True))
         self.stats = dict(payload.get("stats", {}))
         self.adaptation = dict(payload.get("adaptation") or {"mode": "off"})
@@ -241,8 +258,9 @@ class LivePredictor:
 
     def _finish(self) -> bool:
         """Fail loudly here rather than producing nonsense at 7 Hz."""
-        n_expected = len(model_feature_names(self.feature_set,
-                                             self.freq_features))
+        n_expected = len(model_feature_names(
+            self.feature_set, self.freq_features,
+            template_labels=self.template_labels))
         self.status = "ready"
         self.reset()
         try:
@@ -343,8 +361,11 @@ class LivePredictor:
         block = block if isinstance(block, dict) else {}
         mode = block.get("mode", "off") or "off"
         self.calibration_mode = mode
-        if mode == "off":
+        v3 = self.feature_set == "v3"
+        if mode == "off" and not v3:
             return True
+        if mode == "off":                      # a v3 model is only defined on a calibrated scale
+            mode = "affine"
 
         record = load_calibration(cfg.DATA_FOLDER, cfg.PERSON_ID)
         if record is None:
@@ -353,12 +374,22 @@ class LivePredictor:
                 f"and {cfg.PERSON_ID} has none. Press CALIBRATE, or retrain with "
                 f"calibration off.")
             return False
-        resolved = resolve_calibration(record, mode)
+        resolved = resolve_calibration(
+            record, mode, template_labels=self.template_labels if v3 else None)
         if resolved is None:
             _ok, problems = validate_calibration(record)
             self.status = (
                 f"{cfg.PERSON_ID}'s calibration cannot be applied in {mode!r} "
                 f"mode: {problems[0] if problems else 'invalid record'}")
+            return False
+        if v3 and "templates" not in resolved:
+            #  Refused, never guessed: without the wearer's own templates the
+            #  v3 features cannot be computed, and another wearer's would be
+            #  confident nonsense.
+            self.status = (
+                f"this model needs a V3 calibration (per-gesture templates) "
+                f"for {cfg.PERSON_ID}, covering {', '.join(self.template_labels)}; "
+                f"press CALIBRATE and choose V3")
             return False
         self.calibration = resolved
         trained_on = list(block.get("subjects") or [])

@@ -107,8 +107,115 @@ def validate_calibration(record: dict):
     return (not problems), problems
 
 
+# ------------------------------------------------------------------------------
+# Calibration V3: per-gesture templates stored beside rest/reference
+# ------------------------------------------------------------------------------
+# A V3 record is a strict SUPERSET of a V1/V2 one: every old key keeps its
+# meaning and one block is added, record["v3"]. Nothing that reads only
+# rest/reference (every "level" model, the NN, the V2 fit) notices it.
+#
+#   "v3": {"format": 1,
+#          "templates": {label: [8 floats]},      # median calibrated channel mean
+#          "template_space": {"mode": "affine", "target": 600.0, "window_s": 0.7, ...},
+#          "template_n_windows": {label: n},
+#          "eps": 1.5, "template_loho": {...}, "template_similar_pairs": [...]}
+
+V3_FORMAT = 1
+V3_MIN_WINDOWS = 4          # fewer steady windows than this: the template is dropped
+V3_SIMILAR_COSINE = 0.97    # two templates this alike are reported to the wearer
+
+
+def usable_v3_templates(record: dict) -> Dict[str, np.ndarray]:
+    """
+    label -> template (width,) for every template of a record that may be used.
+
+    A template that is not finite, is negative, has the wrong width, or was
+    built from fewer than V3_MIN_WINDOWS steady windows is DROPPED (never
+    repaired): the model that needs it then refuses, it does not borrow
+    another gesture's or another wearer's.
+    """
+    block = record.get("v3") if isinstance(record, dict) else None
+    levels = calibration_levels(record)
+    if not isinstance(block, dict) or levels is None:
+        return {}
+    templates = block.get("templates")
+    if not isinstance(templates, dict):
+        return {}
+    width = int(levels[0].size)
+    counts = block.get("template_n_windows") or {}
+    out: Dict[str, np.ndarray] = {}
+    for label, values in templates.items():
+        try:
+            t = np.asarray(values, dtype=np.float64).ravel()
+        except (TypeError, ValueError):
+            continue
+        if t.size != width or not np.all(np.isfinite(t)) or np.any(t < 0):
+            continue
+        try:
+            if label in counts and int(counts[label]) < V3_MIN_WINDOWS:
+                continue
+        except (TypeError, ValueError):
+            continue
+        out[str(label)] = t
+    return out
+
+
+def validate_v3(record: dict):
+    """
+    Does this record carry a usable V3 block?  -> (ok, problems). Never raises.
+
+    ok means "at least one template survives and the block's format and
+    eps are sane". Dropped templates are listed as problems; they do not make
+    the rest of the record (the V2 numbers) invalid.
+    """
+    block = record.get("v3") if isinstance(record, dict) else None
+    if not isinstance(block, dict):
+        return False, ["no V3 block"]
+    problems: List[str] = []
+    if int(block.get("format", 0) or 0) != V3_FORMAT:
+        problems.append(f"unknown V3 format {block.get('format')!r}")
+    eps = block.get("eps")
+    try:
+        if not (float(eps) > 0 and np.isfinite(float(eps))):
+            problems.append("eps is not a positive number")
+    except (TypeError, ValueError):
+        problems.append("eps is missing")
+    stored = block.get("templates")
+    usable = usable_v3_templates(record)
+    if isinstance(stored, dict):
+        for label in stored:
+            if str(label) not in usable:
+                problems.append(f"template {label} dropped (not finite, negative, "
+                                f"wrong width or too few windows)")
+    if not usable:
+        problems.append("no usable template")
+    return (not problems), problems
+
+
+def v3_block(templates: Dict[str, np.ndarray], n_windows: Dict[str, int],
+             eps: float, target: float, window_s: float,
+             loho: dict = None, similar_pairs=None, extra: dict = None) -> dict:
+    """Build the JSON-safe record["v3"] block (numpy-free)."""
+    block = {
+        "format": V3_FORMAT,
+        "templates": {str(k): [float(x) for x in np.asarray(v).ravel()]
+                      for k, v in templates.items()},
+        "template_space": {
+            "mode": "affine", "target": float(target), "representation": "bandpass",
+            "fs": 60.0, "window_s": float(window_s),
+            "statistic": "median over steady windows of the window channel mean"},
+        "template_n_windows": {str(k): int(v) for k, v in n_windows.items()},
+        "template_loho": loho or {},
+        "template_similar_pairs": [list(p) for p in (similar_pairs or [])],
+        "eps": float(eps),
+    }
+    block.update(extra or {})
+    return block
+
+
 def resolve_calibration(record: dict, mode: str = None,
-                        target: float = None) -> Optional[dict]:
+                        target: float = None,
+                        template_labels=None) -> Optional[dict]:
     """
     Stored record + mode -> the arrays `apply_calibration()` needs.
 
@@ -146,7 +253,7 @@ def resolve_calibration(record: dict, mode: str = None,
     #  natural floor: it caps the gain this can ever apply instead of letting
     #  a hand-edited file ask for a factor of a million.
     scale = np.maximum(scale, 1.0)
-    return {
+    resolved = {
         "mode": mode,
         "offset": offset,
         "scale": scale,
@@ -154,6 +261,29 @@ def resolve_calibration(record: dict, mode: str = None,
         "person_id": record.get("person_id", ""),
         "created_iso": record.get("created_iso", ""),
     }
+    if template_labels:
+        #  V3: the templates a "v3" model needs, in ITS label order. Only
+        #  attached when every requested label has a usable template, was
+        #  measured in the same space (affine, same target) and the block is
+        #  sane. Otherwise the key is simply absent and the caller refuses --
+        #  there is no partial set and no borrowed template.
+        templates = usable_v3_templates(record)
+        block = record.get("v3") or {}
+        space = block.get("template_space") or {}
+        ok_space = (mode == "affine"
+                    and str(space.get("mode", "affine")) == "affine"
+                    and abs(float(space.get("target", target)) - target) < 1e-6)
+        try:
+            eps = float(block.get("eps"))
+        except (TypeError, ValueError):
+            eps = float("nan")
+        labels = [str(x) for x in template_labels]
+        if (ok_space and np.isfinite(eps) and eps > 0
+                and all(lab in templates for lab in labels)):
+            resolved["templates"] = np.vstack([templates[lab] for lab in labels])
+            resolved["eps"] = eps
+            resolved["template_labels"] = labels
+    return resolved
 
 
 def apply_calibration(block: np.ndarray, cal: dict) -> np.ndarray:

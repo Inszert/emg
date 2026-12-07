@@ -558,3 +558,258 @@ def make_record(result: dict, person_id="", fs=None, session_id="") -> dict:
     return calibration_record(rest, ref, person_id=person_id, session_id=session_id, fs=fs,
                               n_rest=result.get("n_rest", 0), n_effort=result.get("n_effort", 0),
                               source="robot_control_gesture_sweep_v2", extra=extra)
+
+
+# ==============================================================================
+# Calibration V3: per-gesture templates (design: doc/ROBOT_CONTROL_CALIBRATION_V3_DESIGN.md)
+# ==============================================================================
+# V3 = the V2 procedure unchanged (rest / reference) + per-gesture TEMPLATES. A
+# template is the wearer's own calibrated channel pattern for one gesture: the
+# median, over the steady windows of every accepted hold, of the window's channel
+# mean AFTER this record's own affine calibration and the 8 Hz low-pass -- the
+# same space the "v3" feature family is computed in. The maths below are shared by
+# the live calibrator and by the trainer's derived path, so training people get
+# exactly the transform a live wearer gets.
+V3_WINDOW_S = 0.7           # the window the robot models use; templates use the same length
+
+
+def calibrated_windows_batch(W, rest, ref, target=None):
+    """(N, win, 8) raw device counts -> affine-calibrated + band-passed windows, one filter call.
+    Identical per window to model_feature_vector's calibrate + 'bandpass' stage."""
+    target = float(cfg.CALIBRATION_TARGET_LEVEL if target is None else target)
+    W = np.asarray(W, dtype=np.float64)
+    scale = np.maximum(np.asarray(ref, float) - np.asarray(rest, float), 1.0)
+    X = np.maximum((W - np.asarray(rest, float)) * (target / scale), 0.0)
+    n_win, n, c = X.shape
+    flat = X.transpose(1, 0, 2).reshape(n, n_win * c)
+    flat = bandpass_filter(flat, MODEL_FS)
+    return flat.reshape(n, n_win, c).transpose(1, 0, 2)
+
+
+def _hold_windows(emg, t, window_s, is_rest=False):
+    """Steady windows of one hold (REST: the whole capture, as stage A does)."""
+    if is_rest:
+        return _cut(emg, t, window_s, 0.2, 0.1)[0]
+    return _cut(emg, t, window_s)[0]
+
+
+def templates_from_holds(rest, ref, holds, rest_block=None, window_s=V3_WINDOW_S, target=None):
+    """
+    holds: label -> [(emg, t), ...] raw device counts. rest_block: the REST capture (n, 8) or None.
+    Returns (templates {label: (8,)}, n_windows {label: int}, per_hold {label: [(8,) median vector]}).
+    A label with fewer than calibration.V3_MIN_WINDOWS steady windows gets NO template.
+    """
+    from emg_app.calibration import V3_MIN_WINDOWS
+    templates, counts, per_hold = {}, {}, {}
+    items = [(g, reps) for g, reps in holds.items()]
+    if rest_block is not None and len(rest_block) >= 8:
+        t_rest = np.arange(len(rest_block)) / float(nominal_rate())
+        items.append(("REST", [(np.asarray(rest_block, float), t_rest)]))
+    for label, reps in items:
+        means, holdvec = [], []
+        for emg, t in reps:
+            W = _hold_windows(emg, t, window_s, is_rest=(label == "REST"))
+            if len(W) == 0:
+                continue
+            X = calibrated_windows_batch(W, rest, ref, target)
+            m = np.abs(X).mean(1)                       # (N, 8) per-window channel mean
+            means.append(m)
+            holdvec.append(np.median(m, axis=0))
+        if not means:
+            continue
+        allm = np.vstack(means)
+        counts[label] = int(len(allm))
+        per_hold[label] = holdvec
+        if len(allm) >= V3_MIN_WINDOWS:
+            templates[label] = np.median(allm, axis=0)
+    return templates, counts, per_hold
+
+
+def _clr(v, eps):
+    lv = np.log(np.asarray(v, float) + eps)
+    return lv - lv.mean()
+
+
+def template_quality(rest, ref, holds, rest_block=None, window_s=V3_WINDOW_S, target=None,
+                     eps=None):
+    """
+    The template gate (advice, never a block). Leave-one-hold-out: rebuild a gesture's template
+    without one hold and assign that hold's median vector to the nearest template (CLR distance).
+    Returns {"loho": {"acc", "per_gesture", "n_holds"}, "similar_pairs": [[a, b, cos], ...]}.
+    """
+    from emg_app.calibration import V3_SIMILAR_COSINE
+    from emg_app.features import v3_eps
+    eps = v3_eps(target) if eps is None else float(eps)
+    full, counts, per_hold = templates_from_holds(rest, ref, holds, rest_block, window_s, target)
+    per_gesture = {}
+    for g, vecs in per_hold.items():
+        if g == "REST" or len(vecs) < 2 or g not in full:
+            continue
+        hit = 0
+        for i, v in enumerate(vecs):
+            others = {k: t for k, t in full.items() if k != g}
+            rest_reps = [(e, t) for e, t in holds[g]]
+            sub = [r for j, r in enumerate(rest_reps) if j != i]
+            try_t, _c, _p = templates_from_holds(rest, ref, {g: sub}, None, window_s, target)
+            if g not in try_t:
+                continue
+            others[g] = try_t[g]
+            d = {k: float(np.linalg.norm(_clr(v, eps) - _clr(t, eps))) for k, t in others.items()}
+            hit += int(min(d, key=d.get) == g)
+        per_gesture[g] = hit / len(vecs)
+    acc = float(np.mean(list(per_gesture.values()))) if per_gesture else None
+    pairs = []
+    names = sorted(k for k in full if k != "REST")
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            ta, tb = full[a], full[b]
+            cs = float(ta @ tb / (np.linalg.norm(ta) * np.linalg.norm(tb) + 1e-9))
+            if cs > V3_SIMILAR_COSINE:
+                pairs.append([a, b, round(cs, 4)])
+    return {"loho": {"acc": acc, "per_gesture": per_gesture,
+                     "n_holds": {g: len(v) for g, v in per_hold.items()}},
+            "similar_pairs": pairs}
+
+
+def template_advice(quality):
+    """-> list of plain sentences for the dialog (what to redo), empty when all is well."""
+    out = []
+    loho = (quality or {}).get("loho") or {}
+    per = loho.get("per_gesture") or {}
+    bad = [g for g, a in per.items() if a <= 0.0]
+    if bad:
+        out.append("hold(s) of " + ", ".join(sorted(bad)) + " were never recognised as that gesture "
+                   "by the other holds - retake them")
+    if loho.get("acc") is not None and loho["acc"] < 0.6:
+        out.append(f"template check only {loho['acc'] * 100:.0f}% (below 60%) - the holds disagree, "
+                   "repeat the gestures more evenly")
+    for a, b, cs in (quality or {}).get("similar_pairs") or []:
+        out.append(f"{a} and {b} look alike on you (cosine {cs:.3f}) - do them more distinctly")
+    return out
+
+
+def make_v3_record(v2_record, templates, n_windows, quality=None, window_s=V3_WINDOW_S,
+                   target=None, extra=None):
+    """
+    A V3 record = the V2 record + record["v3"]. With NO usable template the V2 record is returned
+    as it is (V3 falls back to V2, as the design says); the reason is in the second return value.
+    """
+    from emg_app import calibration as cal
+    from emg_app.features import v3_eps
+    target = float(cfg.CALIBRATION_TARGET_LEVEL if target is None else target)
+    record = dict(v2_record)
+    block = cal.v3_block(templates, n_windows, v3_eps(target), target, window_s,
+                         loho=(quality or {}).get("loho"),
+                         similar_pairs=(quality or {}).get("similar_pairs"), extra=extra)
+    record["v3"] = block
+    ok, problems = cal.validate_v3(record)
+    if not cal.usable_v3_templates(record):
+        return dict(v2_record), "no usable template: " + "; ".join(problems)
+    record["calibration_version"] = 3
+    record["source"] = "robot_control_gesture_sweep_v3"
+    return record, ""
+
+
+# ------------------------------------------------------------------------------ derived (training)
+def derived_v3_templates(recs, rest, ref, k=3, draws=2, seed=0, window_s=V3_WINDOW_S, target=None):
+    """
+    Templates for ONE training person, computed the way a live 3-hold calibration computes them:
+    per gesture k recordings (seeded), their steady windows, the median calibrated channel mean.
+    `draws` independent picks. Returns a list of {"templates", "n_windows", "uids"} - the uids are
+    the recordings the templates were built from (a CV must NOT score them for a held-out person).
+    Reads labels only to group recordings by gesture; rest/ref come from the caller (derived
+    without labels), so the held-out person's calibration is not label-fitted.
+    """
+    rng = np.random.default_rng(int(seed))
+    by = {}
+    for r in recs:
+        a, b = int(r.label_start_index), int(r.label_end_index)
+        if b - a >= 16:
+            by.setdefault(r.label, []).append(r)
+    out = []
+    for _ in range(int(draws)):
+        holds, uids = {}, set()
+        for g in sorted(by):
+            pool = by[g]
+            pick = rng.choice(len(pool), size=min(int(k), len(pool)), replace=False)
+            for i in sorted(int(x) for x in pick):
+                r = pool[i]
+                a, b = int(r.label_start_index), int(r.label_end_index)
+                holds.setdefault(g, []).append((np.asarray(r.emg[a:b], float),
+                                                np.asarray(r.t_rel[a:b], float)))
+                uids.add(r.uid)
+        t, n, _ = templates_from_holds(rest, ref, holds, None, window_s, target)
+        out.append({"templates": t, "n_windows": n, "uids": uids})
+    return out
+
+
+def training_calibrations_v3(root, mode, recordings, people, template_labels=None, k=3, seed=0,
+                             draw=0, window_s=V3_WINDOW_S, records=None):
+    """
+    `emg_app.calibration.training_calibrations` + derived V3 templates for every training person.
+    Returns (table, notes, used, info). Each table entry gains "templates" (G, 8) in
+    `template_labels` order, "eps" and "template_labels". A gesture a person never recorded gets
+    the MEDIAN template of the people who did, and is listed in info["filled"][person].
+    info["template_uids"][person] = recordings the templates came from (exclude them from the
+    scoring of that person when they are the held-out one).
+    """
+    from emg_app import calibration as cal
+    from emg_app.features import v3_eps
+    if (mode or "off") != "affine":
+        raise ValueError("V3 features are defined on the affine calibrated scale (mode 'affine')")
+    table, notes, used = cal.training_calibrations(root, mode, recordings, people, records)
+    labels = [str(x) for x in (template_labels or sorted({r.label for r in recordings}))]
+    per = {}
+    for person in people:
+        c = table.get(person)
+        if c is None:
+            continue
+        rest = np.asarray(c["offset"], float)
+        ref = rest + np.asarray(c["scale"], float)
+        recs = [r for r in recordings if r.person_id == person]
+        per[person] = derived_v3_templates(recs, rest, ref, k=k, draws=draw + 1, seed=seed,
+                                           window_s=window_s, target=c["target"])[draw]
+    info = {"filled": {}, "template_uids": {}, "labels": labels, "k": int(k), "seed": int(seed)}
+    pool = {g: [p["templates"][g] for p in per.values() if g in p["templates"]] for g in labels}
+    for person, p in per.items():
+        rows, filled = [], []
+        for g in labels:
+            if g in p["templates"]:
+                rows.append(p["templates"][g])
+            elif pool[g]:
+                rows.append(np.median(np.vstack(pool[g]), axis=0))
+                filled.append(g)
+            else:
+                rows.append(None)
+        if any(r is None for r in rows):
+            continue                                   # nobody recorded it: no templates, models refuse
+        entry = dict(table[person])
+        entry["templates"] = np.vstack(rows)
+        entry["eps"] = v3_eps(entry["target"])
+        entry["template_labels"] = labels
+        table[person] = entry
+        info["filled"][person] = filled
+        info["template_uids"][person] = set(p["uids"])
+    return table, notes, used, info
+
+
+def with_derived_templates(cal, recs, labels, k=3, seed=0, window_s=V3_WINDOW_S):
+    """
+    A resolved (affine) calibration + derived V3 templates built under ITS OWN rest/reference:
+    the way one wearer's old live sweeps are turned into V3 training variants (a sweep that has
+    no template block of its own). Returns a NEW dict; a label with no template is filled from
+    the person's other templates' median (so the shape stays (len(labels), 8)); None if nothing.
+    """
+    from emg_app.features import v3_eps
+    rest = np.asarray(cal["offset"], float)
+    ref = rest + np.asarray(cal["scale"], float)
+    got = derived_v3_templates(recs, rest, ref, k=k, draws=1, seed=seed, window_s=window_s,
+                               target=cal["target"])[0]["templates"]
+    if not got:
+        return None
+    fallback = np.median(np.vstack(list(got.values())), axis=0)
+    out = dict(cal)
+    out["templates"] = np.vstack([got.get(g, fallback) for g in labels])
+    out["eps"] = v3_eps(cal["target"])
+    out["template_labels"] = list(labels)
+    return out

@@ -28,12 +28,19 @@ from __future__ import annotations
 
 AUG_TYPES = ["gain", "noise", "timewarp", "rotate", "chandrop"]
 
+#  Opt-in kinds that are NOT part of "all" (so every earlier run reads the same): the V3 models'
+#  arm-swing artefact (doc/ROBOT_CONTROL_CALIBRATION_V3_DESIGN.md 3.6).
+EXTRA_TYPES = ["artifact"]
+ARTIFACT_FS = 60.0              # the model grid: window samples are 1/60 s apart
+
 AUG_DESCRIPTIONS = {
     "gain": "random overall and per-channel gain (+-15 % / +-8 %)",
     "noise": "multiplicative sample jitter (8 %)",
     "timewarp": "speed +-15 % and shift +-2 samples",
     "rotate": "band rotated by one pod (circular channel roll)",
     "chandrop": "one electrode reads zero (30 % of windows)",
+    "artifact": "arm-swing bursts (0.5-2.5 Hz, 20-150 counts, mostly common-mode) on 60 % of windows; "
+                "the label is unchanged (opt-in, not part of 'all')",
 }
 
 
@@ -53,11 +60,12 @@ def parse_augment(spec):
         if text in ("all", "on"):
             return list(AUG_TYPES)
         names = [p.strip() for p in text.split(",") if p.strip()]
-    bad = [n for n in names if n not in AUG_TYPES]
+    known = AUG_TYPES + EXTRA_TYPES
+    bad = [n for n in names if n not in known]
     if bad:
         raise ValueError(f"unknown augmentation {bad}; known: "
-                         f"{', '.join(AUG_TYPES)}")
-    return [n for n in AUG_TYPES if n in names]          # canonical order
+                         f"{', '.join(known)}")
+    return [n for n in known if n in names]              # canonical order
 
 
 class Augmenter:
@@ -110,6 +118,19 @@ class Augmenter:
             idx = (torch.arange(c, device=x.device)[None, :]
                    - shift[:, None]) % c
             x = x.gather(2, idx[:, None, :].expand(b, t, c))
+        if "artifact" in self.kinds:
+            #  Periodic bursts (an arm swinging), added to the RAW counts before calibration.
+            #  A window of REST with bursts stays REST: that is what teaches "swing != gesture".
+            hit = (self._rand(b, 1, 1) < 0.6).to(x.dtype)
+            f = 0.5 + 2.0 * self._rand(b, 1, 1)                       # Hz
+            ph = self._rand(b, 1, 1)
+            width = 0.04 + 0.11 * self._rand(b, 1, 1)                 # s
+            amp = 20.0 + 130.0 * self._rand(b, 1, 1)                  # counts
+            wch = 0.2 + 0.8 * self._rand(b, 1, c)                     # per-pod weight
+            tt = (torch.arange(t, device=x.device, dtype=x.dtype)[None, :, None]
+                  / ARTIFACT_FS) * f + ph
+            dist = (tt - torch.round(tt)) / f                         # s to the nearest burst centre
+            x = x + hit * amp * wch * torch.exp(-0.5 * (dist / width) ** 2)
         if "chandrop" in self.kinds:
             hit = self._rand(b) < 0.3
             which = torch.randint(0, c, (b,), generator=self.gen,

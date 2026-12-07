@@ -75,6 +75,19 @@ from __future__ import annotations
 KINDS = ["tcn", "gru", "cnn_gru", "lstm", "cnn",
          "circ_gru", "chan_transformer", "inception", "tsmixer"]
 
+#  Architectures whose input carries calibration V3 (emg_app.features.nn_v3_input):
+#  NOT in KINDS on purpose -- KINDS is what the zoo's leave-one-person-out
+#  roster and train_nn.py's grid iterate, and these cannot be trained by that
+#  generic path (they need the wearer's templates). Only train_rob_control.py
+#  --v3-input builds them.
+INPUT_V3_KINDS = ["gru_v3"]
+
+
+def v3_width(n_channels: int, n_templates: int) -> int:
+    """Input columns of an INPUT_V3 net: window ++ per-step CLR ++ 3 per template."""
+    return 2 * int(n_channels) + 3 * int(n_templates)
+
+
 #  What each kind is, in one line, for the trainer's log and the GUI.
 DESCRIPTIONS = {
     "tcn": "dilated depthwise-separable temporal convnet (1/2/4) + attention "
@@ -95,6 +108,9 @@ DESCRIPTIONS = {
                  "with a residual, mean ++ max pooling",
     "tsmixer": "all-MLP TSMixer: time-mixing and feature-mixing blocks, "
                "mean ++ max pooling",
+    "gru_v3": "GRU + attention pooling over the window and its per-step channel "
+              "log-ratios, fused AFTER the GRU with the window's distances to the "
+              "wearer's gesture templates (calibration V3 input)",
 }
 
 #  Defaults. The trainer may override either per candidate; a checkpoint
@@ -104,7 +120,7 @@ HIDDEN = 32
 DROPOUT = 0.25
 
 
-def _build_module(n_channels, n_classes, win, hidden, dropout, kind):
+def _build_module(n_channels, n_classes, win, hidden, dropout, kind, n_templates=0):
     """Build the module for `kind`. Separate so `build()` stays readable."""
     import torch
     import torch.nn as nn
@@ -350,20 +366,48 @@ def _build_module(n_channels, n_classes, win, hidden, dropout, kind):
             z = self.blocks(self.inp(x))
             return self.head(torch.cat([z.mean(1), z.amax(1)], dim=1))
 
+    class GRUV3(nn.Module):
+        """
+        Input (B, T, 2C + 3G): the first 2C columns are the sequence (window ++ per-step
+        channel log-ratios), the last 3G are the template distances, constant over time.
+        The GRU sees only the sequence; the template vector is fused after attention
+        pooling, so the net can use "how close is this window to MY wearer's FIST"
+        directly instead of having to rediscover it from the waveform.
+        """
+
+        def __init__(self, side_width=16):
+            super().__init__()
+            if n_templates <= 0:
+                raise ValueError("gru_v3 needs n_templates > 0 (the wearer's gesture templates)")
+            self.seq_width = 2 * n_channels
+            self.rnn = nn.GRU(self.seq_width, hidden, num_layers=1, batch_first=True)
+            self.pool = AttentionPool(hidden)
+            self.side = nn.Sequential(nn.Linear(3 * n_templates, side_width), nn.GELU(),
+                                      nn.Dropout(dropout))
+            self.head = nn.Sequential(nn.Dropout(dropout),
+                                      nn.Linear(hidden * 2 + side_width, n_classes))
+
+        def forward(self, x):
+            out, _ = self.rnn(x[:, :, :self.seq_width])
+            z = torch.cat([self.pool(out.transpose(1, 2)),
+                           self.side(x[:, 0, self.seq_width:])], dim=1)
+            return self.head(z)
+
     table = {"tcn": TCN, "gru": GRUNet, "cnn_gru": CNNGRU,
              "lstm": LSTMNet, "cnn": CNN, "circ_gru": CircConvGRU,
              "chan_transformer": ChanTransformer, "inception": InceptionTimeS,
-             "tsmixer": TSMixer}
+             "tsmixer": TSMixer, "gru_v3": GRUV3}
     if kind not in table:
         raise ValueError(f"unknown architecture {kind!r}; known: "
-                         f"{', '.join(KINDS)}")
+                         f"{', '.join(KINDS + INPUT_V3_KINDS)}")
     return table[kind]()
 
 
 def build(kind: str, n_channels: int, n_classes: int, win: int,
-          hidden: int = HIDDEN, dropout: float = DROPOUT, seed: int = 0):
+          hidden: int = HIDDEN, dropout: float = DROPOUT, seed: int = 0,
+          n_templates: int = 0):
     """
-    One net, ready to fit.
+    One net, ready to fit.  `n_templates` is only read by INPUT_V3_KINDS.
 
     THE SEED IS TAKEN HERE, not by the caller afterwards. Weight
     initialisation happens during construction, so seeding after the fact
@@ -379,7 +423,7 @@ def build(kind: str, n_channels: int, n_classes: int, win: int,
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(int(seed))
     return _build_module(int(n_channels), int(n_classes), int(win),
-                         int(hidden), float(dropout), kind)
+                         int(hidden), float(dropout), kind, int(n_templates))
 
 
 def count_parameters(model) -> int:

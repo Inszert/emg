@@ -1,0 +1,24 @@
+{
+ "classes": [
+  "DOWN",
+  "FIST",
+  "OPEN",
+  "REST",
+  "THUMB_UP",
+  "UP",
+  "WAVE_LEFT",
+  "WAVE_RIGHT"
+ ],
+ "class_index": {
+  "DOWN": 0,
+  "FIST": 1,
+  "OPEN": 2,
+  "REST": 3,
+  "THUMB_UP": 4,
+  "UP": 5,
+  "WAVE_LEFT": 6,
+  "WAVE_RIGHT": 7
+ },
+ "legacy": [],
+ "note": "FINGERS_IN_HLAFWAY and POINT are the first names of what was later re-recorded as DOWN and UP (Dano only); they are kept, flagged legacy, and may be excluded in the config."
+}

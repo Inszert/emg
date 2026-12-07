@@ -65,6 +65,8 @@ class ChannelBars(QLabel):
 
 
 class CalibDialog(QDialog):
+    V3_TEXT = "V3  patterns - V2 plus per-gesture templates and a MOVE AT REST check (needs a v3 model)"
+
     def __init__(self, ctl, parent=None):
         super().__init__(parent)
         self.ctl = ctl
@@ -89,9 +91,11 @@ class CalibDialog(QDialog):
         # V1 / V2 chooser (only while no take has been made: a new plan throws the takes away)
         vrow = QHBoxLayout()
         self.ver = QComboBox()
-        self.ver.addItem("V1  quick sweep - one hold per gesture", 1)
+        self.ver.addItem("V1  quick sweep - one hold per gesture by default", 1)
         self.ver.addItem("V2  supervised - several holds per gesture, optimised for the models", 2)
-        self.ver.setCurrentIndex(1 if ctl.calib.version == 2 else 0)
+        if ctl.calib.v3_enabled:
+            self.ver.addItem(self.V3_TEXT, 3)
+        self.ver.setCurrentIndex(max(0, self.ver.findData(ctl.calib.version)))
         self.ver.setToolTip("V1: as before. V2: every gesture REPS times, then ~20-35 s of "
                             "optimisation against the classifier in use (checked on held-out "
                             "holds; V1's numbers are saved instead if V2 is not better).")
@@ -101,15 +105,26 @@ class CalibDialog(QDialog):
                                "QComboBox QAbstractItemView{background:#1c2027;color:#e6e9ee;"
                                "selection-background-color:#1d4ed8;}")
         vrow.addWidget(QLabel("CALIBRATION VERSION:"))
-        self.reps = QSpinBox(); self.reps.setRange(2, 8); self.reps.setValue(ctl.calib.reps)
-        self.reps.setPrefix("repeats: "); self.reps.setToolTip("holds per gesture (V2)")
-        self.ver.currentIndexChanged.connect(self._configure)
+        self.reps = QSpinBox(); self.reps.setRange(ctl.calib.min_reps, ctl.calib.max_reps)
+        self.reps.setValue(ctl.calib.reps)
+        self.reps.setPrefix("repeats: ")
+        self.reps.setToolTip("holds per gesture. V1: 1 = the quick sweep, more are pooled per "
+                             "gesture; V2: at least 2 (one is held out to check the fit). "
+                             "Each version remembers its own number.")
+        self.ver.currentIndexChanged.connect(self._version_changed)
         self.reps.valueChanged.connect(self._configure)
         vrow.addWidget(self.ver, 1); vrow.addWidget(self.reps)
         self.opt_bar = QProgressBar(); self.opt_bar.setRange(0, 100); self.opt_bar.hide()
         self.opt_bar.setStyleSheet("QProgressBar{background:#1f242c;border:0;height:14px;}"
                                    "QProgressBar::chunk{background:#3b82f6;}")
         lay.addLayout(vrow)
+        self.v3_box = QCheckBox("enable calibration V3 (experimental: stores per-gesture templates; "
+                                "only a model trained with the 'v3' feature family uses them - none yet)")
+        self.v3_box.setChecked(ctl.calib.v3_enabled)
+        self.v3_box.setToolTip("Off (default): this window is exactly V1/V2. On: a third choice, V3, "
+                               "appears. Remembered for the next start with SETTINGS -> APPLY + SAVE.")
+        self.v3_box.toggled.connect(self._v3_toggled)
+        lay.addWidget(self.v3_box)
         lay.addWidget(self.opt_bar)
         for w in (self.title, self.alert, self.sub, self.big, self.bars,
                   QLabel("takes (double-click one to redo it):"), self.steps, self.msg):
@@ -125,9 +140,35 @@ class CalibDialog(QDialog):
         self.timer = QTimer(self); self.timer.timeout.connect(self.refresh)
         self.timer.start(60)
 
-    def _configure(self, *_a):
+    def _v3_toggled(self, on):
+        """Show / hide the V3 choice. Hiding it while chosen falls back to V2."""
         c = self.ctl.calib
-        c.configure(version=self.ver.currentData(), reps=self.reps.value())
+        c.set_v3_enabled(on)
+        self.ver.blockSignals(True)
+        i3 = self.ver.findData(3)
+        if on and i3 < 0:
+            self.ver.addItem(self.V3_TEXT, 3)
+        elif not on and i3 >= 0:
+            self.ver.removeItem(i3)
+        self.ver.setCurrentIndex(max(0, self.ver.findData(c.version)))
+        self.ver.blockSignals(False)
+        self.reps.blockSignals(True)
+        self.reps.setRange(c.min_reps, c.max_reps)
+        self.reps.setValue(c.reps)
+        self.reps.blockSignals(False)
+
+    def _configure(self, *_a):
+        """The repeats spinbox moved: applies to the version shown."""
+        self.ctl.calib.configure(reps=self.reps.value())
+
+    def _version_changed(self, *_a):
+        """V1 <-> V2: switch version, then show THAT version's own number of repeats."""
+        c = self.ctl.calib
+        c.configure(version=self.ver.currentData())
+        self.reps.blockSignals(True)
+        self.reps.setRange(c.min_reps, c.max_reps)
+        self.reps.setValue(c.reps)
+        self.reps.blockSignals(False)
 
     def _goto(self, item):
         self.ctl.calib.goto(item.data(Qt.UserRole))
@@ -165,14 +206,14 @@ class CalibDialog(QDialog):
         key = c.key or "-"
         busy = st in ("prepare", "capture", "optimize")
         self.ver.setEnabled(not busy and not c.takes)
-        self.reps.setEnabled(not busy and not c.takes and c.version == 2)
-        self.reps.setVisible(c.version == 2)
+        self.v3_box.setEnabled(not busy and not c.takes)
+        self.reps.setEnabled(not busy and not c.takes)
         self.opt_bar.setVisible(st == "optimize")
         self.opt_bar.setValue(int(100 * c.progress))
         self.b_cancel.setText("CANCEL")
         self.title.setText(c.instruction())
         n = len(c.steps)
-        self.sub.setText(f"{'V2' if c.version == 2 else 'V1'}   |   take {min(c.i + 1, n)} of {n}   |   "
+        self.sub.setText(f"V{c.version}   |   take {min(c.i + 1, n)} of {n}   |   "
                          f"each take lasts {c.seconds_for(key):.1f} s   |   "
                          f"rest limit {c.rest_limit:.0f} counts")
         limit = c.rest_limit if lab == "REST" and st != "finish" else None
@@ -203,7 +244,7 @@ class CalibDialog(QDialog):
         self.b_take.setText("RETAKE" if st == "review" else "TAKE")
         self.b_take.setEnabled(st in ("idle", "review"))
         self.b_next.setEnabled(st == "review")
-        self.b_save.setText("SAVE + OPTIMISE" if c.version == 2 else "SAVE CALIBRATION")
+        self.b_save.setText("SAVE + OPTIMISE" if c.version >= 2 else "SAVE CALIBRATION")
         self.b_save.setEnabled("REST" in c.takes and st in ("idle", "review", "finish"))
         self.msg.setText(c.result if c.result and not c.active else "")
         # steps list
@@ -469,6 +510,15 @@ class SettingsDialog(QDialog):
                 row.addWidget(QLabel(label)); row.addWidget(w)
                 self.step[(gname, key)] = w
             form.addRow(gname, row)
+        from PySide6.QtWidgets import QCheckBox as _CB
+        box = QGroupBox("CALIBRATION"); box.setStyleSheet(gb_style)
+        cl = QVBoxLayout(box); lay.addWidget(box)
+        self.v3_box = _CB("offer calibration V3 in the CALIBRATE window (experimental, default OFF)")
+        self.v3_box.setChecked(bool(getattr(self.rc, "CALIBRATION_V3", False)))
+        self.v3_box.setToolTip("V3 = V2 + per-gesture templates + a MOVE AT REST check. Only a model "
+                               "trained with the 'v3' feature family uses the templates. Off: nothing "
+                               "changes anywhere.")
+        cl.addWidget(self.v3_box)
         lay.addStretch(1)
         scroll = QScrollArea(); scroll.setWidgetResizable(True); scroll.setWidget(body)
         outer.addWidget(scroll, 1)
@@ -519,6 +569,11 @@ class SettingsDialog(QDialog):
 
     def on_apply(self):
         vals, steps = self._collect()
+        calib = getattr(self.ctl, "calib", None)
+        if calib is not None:
+            calib.set_v3_enabled(self.v3_box.isChecked())
+        else:
+            self.rc.CALIBRATION_V3 = self.v3_box.isChecked()
         self._push(self.RS.apply(self.rc, vals, steps))
         self._reload()
 
@@ -537,6 +592,7 @@ class SettingsDialog(QDialog):
         self.msg.setText("Back to the values in robot_config.py (not saved until APPLY + SAVE).")
 
     def _reload(self):
+        self.v3_box.setChecked(bool(getattr(self.rc, "CALIBRATION_V3", False)))
         for (name, sub), w in self.spin.items():
             w.setValue(self.RS.get_value(self.rc, name, sub))
         for (g, key), w in self.step.items():

@@ -1,6 +1,6 @@
 {
  "fields": {
-  "[\"BRIDGE_SPEED_PERCENT\", null]": 40,
+  "[\"BRIDGE_SPEED_PERCENT\", null]": 50,
   "[\"GRIP_MIN_INTERVAL_S\", null]": 5.0,
   "[\"SIM_SPEED\", \"base_deg_s\"]": 70.0,
   "[\"SIM_SPEED\", \"mm_s\"]": 90.0,
@@ -11,18 +11,18 @@
   "[\"LIMITS\", [\"base_deg\", 1]]": 120.0,
   "[\"LIMITS\", [\"reach_mm\", 0]]": 170.0,
   "[\"LIMITS\", [\"reach_mm\", 1]]": 290.0,
-  "[\"LIMITS\", [\"z_mm\", 0]]": -95.0,
+  "[\"LIMITS\", [\"z_mm\", 0]]": -80.0,
   "[\"LIMITS\", [\"z_mm\", 1]]": 140.0,
   "[\"JOINT_LIMITS\", [\"j2\", 0]]": -4.0,
   "[\"JOINT_LIMITS\", [\"j2\", 1]]": 85,
   "[\"JOINT_LIMITS\", [\"j3\", 0]]": -10.0,
   "[\"JOINT_LIMITS\", [\"j3\", 1]]": 88.0,
   "[\"JOINT_LIMITS\", [\"j3_minus_j2\", 0]]": -43.0,
-  "[\"MIN_CONFIDENCE\", null]": 0.5,
-  "[\"STABLE_PREDICTIONS\", null]": 2,
-  "[\"CONFIRM_S\", null]": 0.15,
-  "[\"COOLDOWN_S\", null]": 0.6,
-  "[\"SAME_GESTURE_WAIT_S\", null]": 1.2,
+  "[\"MIN_CONFIDENCE\", null]": 0.7,
+  "[\"STABLE_PREDICTIONS\", null]": 4,
+  "[\"CONFIRM_S\", null]": 0.2,
+  "[\"COOLDOWN_S\", null]": 0.0,
+  "[\"SAME_GESTURE_WAIT_S\", null]": 1.3,
   "[\"REPEAT_S\", null]": 1.2
  },
  "steps": {

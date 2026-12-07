@@ -1,0 +1,151 @@
+# Configuration of the synthetic EMG dataset generator. Edit this file, never the code.
+# Everything in the generator (scripts/generate.py) is driven from here.
+
+seed: 20261207                  # global seed; shard seeds are derived from it (reproducible, resumable)
+total_target: 1000000           # number of samples to generate in total (all categories)
+storage_budget_gb: 40           # generation refuses to start if the estimate is larger
+shard_size: 5000                # samples per shard file (one shard = one checkpoint)
+max_len_frames: 600             # longest sample kept (50 Hz -> 12 s)
+min_len_frames: 20
+fs_hz: 50.0                     # all samples (originals included) are resampled to this uniform rate
+value_range: [0.0, 2047.0]      # valid envelope counts; valid samples are clipped to this (invalid ones are not)
+max_attempts_factor: 3.0        # per shard: at most this many draws per sample wanted (rejections are logged)
+
+output:
+  format: npz                   # npz (compressed shards) + parquet metadata per shard
+  dtype: float16
+  compression: zlib             # np.savez_compressed
+
+quality_control:
+  near_duplicate_log_bin: 0.15  # signature resolution (log1p counts); a collision with an earlier sample is rejected
+  trivial_variant_rel_l2: 0.03  # default: a variant closer than this (relative L2, time-normalised) to its single source is rejected
+  min_rel_dist_to_source:       # per category overrides: a "variant" that is nearly the source adds nothing
+    conservative: 0.06
+    noise_heavy: 0.05
+    temporal: 0.05
+    counterfactual: 0.08
+    partial_gestures: 0.04
+  min_std: 0.5                  # a valid sample must vary (counts)
+  max_nan_fraction_valid: 0.0   # NaN only allowed in partial_gestures / invalid_samples
+  max_nan_fraction_partial: 0.6
+
+# Which source clips may be used: duplicates (identical signal) are dropped when the sources are built.
+sources:
+  exclude_labels: []            # e.g. [FINGERS_IN_HLAFWAY, POINT] to leave out the legacy labels
+  legacy_labels: [FINGERS_IN_HLAFWAY, POINT]   # old names of UP / DOWN, kept but flagged
+  source_weights: {}            # per label sampling weights, e.g. {REST: 2.0}
+
+# Share of the total for every category (must sum to 1.0). A category with share 0 is skipped.
+categories:
+  conservative:
+    share: 0.14
+    pipeline: unary
+    pool: [gain_global, gain_channel, ch_roll_int, ch_roll_frac, noise_gauss, noise_speckle, time_stretch, smooth, local_gain_time]
+    n_transforms: [1, 2]
+    intensity: [0.05, 0.35]
+  aggressive:
+    share: 0.13
+    pipeline: unary
+    pool: [gain_global, gain_channel, ch_roll_int, ch_roll_frac, spatial_warp, ch_leak, local_gain_time, noise_gauss, noise_uniform, noise_multiscale, noise_hf, time_stretch, dtw_warp, time_jitter, speed_var, frame_drop, pause, smooth, traj_spline_deform]
+    n_transforms: [3, 5]
+    intensity: [0.5, 1.0]
+  noise_heavy:
+    share: 0.13
+    pipeline: unary
+    pool: [noise_gauss, noise_uniform, noise_speckle, noise_multiscale, noise_hf, noise_lf, noise_common_mode, noise_drift, noise_spikes, noise_quant, noise_artifact_bursts, noise_mains]
+    n_transforms: [1, 4]
+    intensity: [0.4, 1.0]
+    source_weights: {REST: 2.0}       # the noisy-environment case: arm swinging at rest must stay REST
+  temporal:
+    share: 0.09
+    pipeline: unary
+    pool: [time_stretch, dtw_warp, time_jitter, speed_var, frame_drop, frame_dup, crop, pause, smooth, delay, resample_lowrate]
+    n_transforms: [1, 4]
+    intensity: [0.1, 1.0]
+  hybrid_gestures:
+    share: 0.10
+    pipeline: multi
+    multi: [splice2, splice3, transition, overlap_blend, spatial_temporal]
+    pool: [gain_global, noise_gauss, time_stretch, smooth, ch_roll_frac]
+    n_transforms: [0, 3]
+    intensity: [0.1, 0.8]
+  gesture_morphing:
+    share: 0.08
+    pipeline: multi
+    multi: [morph_linear, morph_curve, morph_partial, morph_continuous, morph_multi]
+    pool: [noise_gauss, time_stretch, gain_global]
+    n_transforms: [0, 2]
+    intensity: [0.1, 0.8]
+  style_transfer:
+    share: 0.05
+    pipeline: style
+    multi: [style_speed, style_amplitude, style_smooth, style_interrupted, style_noisy, style_accel]
+    pool: [noise_gauss, gain_channel]
+    n_transforms: [0, 2]
+    intensity: [0.1, 0.9]
+  counterfactual:
+    share: 0.07
+    pipeline: counterfactual           # exactly one characteristic changes, and it is recorded
+    ops: [cf_speed, cf_amplitude, cf_timing, cf_partial, cf_spatial_position, cf_one_channel, cf_trajectory]
+    intensity: [0.15, 0.9]
+  hard_negatives:
+    share: 0.06
+    pipeline: hard_negative
+    ops: [hn_partial, hn_morph_confusable, hn_weak, hn_incomplete, hn_noisy_distorted]
+    intensity: [0.2, 0.9]
+  partial_gestures:
+    share: 0.04
+    pipeline: unary
+    pool: [crop, occl_frame_gaps, occl_channel_nan, occl_feature_dropout, occl_tracking_failure, occl_sensor_interrupt]
+    n_transforms: [1, 3]
+    intensity: [0.2, 1.0]
+  multi_source:
+    share: 0.03
+    pipeline: multi
+    multi: [mixup, morph_multi, splice3, overlap_blend]
+    pool: [noise_gauss, time_stretch]
+    n_transforms: [0, 2]
+    intensity: [0.2, 0.9]
+    cross_person_fraction: 0.15       # sources from different people; these never enter the standard splits
+  trajectory_experiments:
+    share: 0.03
+    pipeline: unary
+    pool: [traj_spline_deform, traj_smoothness, traj_ctrl_bumps]
+    multi_optional: [traj_combine]
+    n_transforms: [1, 3]
+    intensity: [0.2, 1.0]
+  experimental_combinations:
+    share: 0.03
+    pipeline: mixed
+    multi: [splice2, morph_linear, morph_continuous, overlap_blend, mixup, spatial_temporal]
+    multi_probability: 0.5
+    pool: [gain_global, gain_channel, ch_roll_frac, spatial_warp, ch_leak, noise_gauss, noise_multiscale, noise_lf, noise_drift, noise_artifact_bursts, time_stretch, dtw_warp, time_jitter, speed_var, frame_drop, pause, smooth, traj_spline_deform, local_gain_time]
+    n_transforms: [4, 5]
+    intensity: [0.3, 1.0]
+  ambiguous:
+    share: 0.01
+    pipeline: unary
+    pool: [time_reverse, ch_mirror, extreme_gain, extreme_warp]     # semantic validity is not established
+    n_transforms: [1, 2]
+    intensity: [0.5, 1.0]
+  invalid_samples:
+    share: 0.01
+    pipeline: unary
+    pool: [corrupt_saturate, corrupt_dead_channels, corrupt_mega_spike, corrupt_constant_segment]
+    n_transforms: [1, 2]
+    intensity: [0.5, 1.0]
+
+# Pairs of classes that look alike on this band (CLAUDE.md: OPEN vs WAVE_RIGHT 0.978 cosine); used for hard negatives
+confusable_pairs:
+  - [OPEN, WAVE_RIGHT]
+  - [WAVE_RIGHT, UP]
+  - [OPEN, DOWN]
+  - [FIST, THUMB_UP]
+  - [UP, DOWN]
+  - [WAVE_LEFT, WAVE_RIGHT]
+
+# Splits (source level, so every variant of a source lands in the same split)
+splits:
+  seed: 7
+  fractions: {train: 0.70, validation: 0.15, test: 0.15}
+  person_holdout: {validation_persons: [Betka], test_persons: [Miso]}   # the second scheme: whole people held out

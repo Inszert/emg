@@ -1,0 +1,111 @@
+# Experiment plan (see EXPERIMENT_SPEC.md and TRAINING_PLAN.md).  Edit freely; `python -m experiments.run --list` shows the counts.
+#
+# One-factor-at-a-time: every `ofat` entry takes the phase `base` and changes exactly ONE key per value.
+# Every run is expanded over `seeds` and over two scheme twins (person_holdout -> test sets T1,T2; default -> T3), see README.
+# Window length in ms at 50 Hz: 100 ms = 5 frames ... 1000 ms = 50 frames.  Cheap by default: model size small.
+
+seeds: [0, 1, 2]
+
+defaults:
+  model: cnn1d
+  rep: raw
+  channels: all          # all | [0] | [0,3,7]   (pods 0..7)
+  img: 32
+  pre: [raw]             # steps: bandpass:lo-hi, lowpass:f, highpass:f, notch:f, envelope[:f], rms:n, mav:n, wavelet:db2, log1p
+  norm: zscore           # none | zscore | perchannel | minmax | person   (fitted on TRAIN only; person = per-person z-score, unlabelled)
+  window_ms: 500
+  overlap: 0.5
+  size: small            # small | medium | large | auto (by VRAM)
+  epochs: 12
+  label_mode: soft       # soft | hard
+  class_weights: balanced
+  train_categories: orig+cons     # orig, cons, temp, noise, hard, hyb, morph, aggr, cf, partial, style, exp, traj, all
+  calibration: "off"     # off | affine | v3 (needs --calibration-v3-module)
+  aug: []
+
+phases:
+  1:
+    title: "Baseline: 1D CNN on raw, SVM and trees on classic features"
+    runs:
+      - {name: cnn1d_raw, model: cnn1d, rep: raw}
+      - {name: svm_features, model: svm}
+      - {name: rf_features, model: rf}
+      - {name: et_features, model: et}
+      - {name: xgboost_features, model: xgboost}
+      - {name: lightgbm_features, model: lightgbm}
+      - {name: knn_features, model: knn}
+      - {name: lda_features, model: lda}
+      - {name: dc_only_model, model: et, features: [dc]}
+
+  2:
+    title: "Preprocessing, normalisation, window length and overlap"
+    base: {model: cnn1d, rep: raw}
+    ofat:
+      - {name: pre, key: pre, values: [[raw], ["bandpass:0.5-20"], ["bandpass:1-12"], ["notch:50"], ["wavelet:db2"], ["envelope:5"], ["rms:5"], ["mav:5"], ["lowpass:8"]]}
+      - {name: norm, key: norm, values: [none, zscore, minmax, perchannel, person]}
+      - {name: window_ms, key: window_ms, values: [100, 150, 200, 250, 300, 500, 700, 1000]}
+      - {name: overlap, key: overlap, values: [0.0, 0.25, 0.5, 0.75], with: {eval_max_windows: 1000}}
+      # the same questions on the cheap classic baseline
+      - {name: svm_pre, key: pre, values: [[raw], ["bandpass:0.5-20"], ["wavelet:db2"], ["rms:5"], ["mav:5"], ["lowpass:8"], ["notch:50"]], base: {model: svm}}
+      - {name: svm_window_ms, key: window_ms, values: [100, 150, 200, 250, 300, 500, 700, 1000], base: {model: svm}}
+      - {name: svm_overlap, key: overlap, values: [0.0, 0.25, 0.5, 0.75], base: {model: svm}, with: {eval_max_windows: 1000}}
+
+  3:
+    title: "Image representations: STFT, CWT, GAF, RP, MTF, PSD, wavelet, correlation (+ per channel vs multichannel)"
+    base: {model: cnn2d, rep: stft}
+    runs:
+      - {name: psd_cnn1d, model: cnn1d, rep: psd}
+      - {name: envelope_cnn1d, model: cnn1d, rep: envelope}
+      - {name: wavelet_mlp, model: mlp, rep: wavelet}
+      - {name: corr_vec_mlp, model: mlp, rep: corr_vec}
+      - {name: wavelet_features_svm, model: svm, features: [mav, rms, wl, wav]}
+      - {name: psd_features_svm, model: svm, features: [mav, rms, wl, bp, psd]}
+    ofat:
+      - {name: rep_image, key: rep, values: [[stft], [cwt], [gasf], [gadf], [rp], [mtf], [corr]]}
+      - {name: stft_channel, key: channels, values: [[0], [1], [2], [3], [4], [5], [6], [7], all], base: {rep: stft}}
+      - {name: raw_channel, key: channels, values: [[0], [1], [2], [3], [4], [5], [6], [7], all], base: {model: cnn1d, rep: raw}}
+      - {name: img_size, key: img, values: [16, 32, 64], base: {rep: stft}}
+      - {name: cwt_channel, key: channels, values: [[0], [3], [6], all], base: {rep: cwt}}
+
+  4:
+    title: "Architectures"
+    base: {rep: raw}
+    ofat:
+      - {name: arch_seq, key: model, values: [cnn1d, cnn_lstm, cnn_gru, cnn_bilstm, tcn, cnn_attn, transformer, se_cnn1d, chanattn_cnn1d]}
+      - {name: arch_img, key: model, values: [cnn2d, resnet18, efficientnet_b0], base: {rep: stft}}
+      - {name: size_gru, key: size, values: [small, medium], base: {model: cnn_gru}}
+      - {name: size_stft_resnet, key: size, values: [small, medium], base: {model: resnet18, rep: stft}}
+
+  5:
+    title: "Combined: multi-branch, CNN+Transformer, CNN+GRU+Attention, ensemble of the best"
+    runs:
+      - {name: multibranch_raw_stft, model: multibranch, rep: [raw, stft]}
+      - {name: multibranch_raw_stft_cwt, model: multibranch, rep: [raw, stft, cwt]}
+      - {name: multibranch_raw_stft_corr, model: multibranch, rep: [raw, stft, corr]}
+      - {name: cnn_transformer_raw, model: cnn_transformer, rep: raw}
+      - {name: cnn_gru_attn_raw, model: cnn_gru_attn, rep: raw}
+      - {name: ensemble_best3, model: ensemble, members: "best:3"}
+      - {name: ensemble_best5, model: ensemble, members: "best:5"}
+
+  6:
+    title: "Advanced learning, augmentation, generated-data value, calibration, robustness, session independence"
+    base: {model: cnn1d, rep: raw}
+    runs:
+      - {name: ssl_masked, ssl: masked, ssl_steps: 300}
+      - {name: ssl_simclr, ssl: simclr, ssl_steps: 300}
+      - {name: contrastive_supcon, contrastive: supcon}
+      - {name: metric_triplet, metric: triplet}
+      - {name: metric_proto, metric: proto, eval_head: proto}
+      - {name: domain_person_norm, norm: person}
+      - {name: domain_dann, adv_person: 0.5}
+      - {name: distill_student, teacher: auto, distill_alpha: 0.5}
+      - {name: robust_baseline, robust: true, invalid_probe: true}
+      - {name: robust_aug_trained, robust: true, aug: [noise, chdrop, scale, baseline], invalid_probe: true}
+      - {name: calib_curve_affine, calibration: affine, calib_curve: true, robust: true}
+    ofat:
+      - {name: aug_single, key: aug, values: [[], [scale], [noise], [shift], [stretch], [warp], [mask], [chdrop], [baseline], [mixup], [scale, noise, shift, mask, chdrop]]}
+      - {name: calibration, key: calibration, values: ["off", affine, v3]}
+      - {name: train_categories, key: train_categories, values: [orig, orig+cons, orig+cons+temp, orig+cons+noise, orig+hard, orig+hyb, all]}
+      - {name: label_mode, key: label_mode, values: [hard, soft], base: {train_categories: orig+cons+hyb}}
+      - {name: session_group_holdout, key: fold, values: [0, 1, 2, 3, 4], with: {scheme: group_holdout}}
+      - {name: session_group_holdout_svm, key: fold, values: [0, 1, 2, 3, 4], with: {scheme: group_holdout}, base: {model: svm}}

@@ -90,6 +90,9 @@ class Controller:
         self.play_state = None             # {"name", "steps", "start", "i", "loop", "next"}
         self.hold_label = None             # a TEST button is being HELD (smooth mode)
         self._smooth = None                # {"label", "t0", "row"} while a gesture drives the arm
+        self._smooth_gap = None            # when the armband gesture last dropped out (None = held)
+        self._stop_wait = None             # time.time() of a "stop" sent to the real robot, until
+                                           # a status that is newer than it has arrived
 
     # -- smooth mode: the arm moves while the gesture is held ------------------
     @property
@@ -119,6 +122,8 @@ class Controller:
 
     def release_button(self):
         self.hold_label = None
+        if self._smooth is not None and self.smooth:
+            self._smooth_end()              # letting go of a button is deliberate: stop at once
 
     def _can_drive(self):
         return self.enabled or self.sim_only
@@ -127,11 +132,12 @@ class Controller:
         """One tick of continuous movement for the held gesture `label`."""
         action = self.rc.GESTURE_ACTIONS.get(label) or {}
         if self._smooth is None or self._smooth["label"] != label:
-            self._smooth_end()
+            # A -> B directly: the arm keeps going, nothing is stopped between the two gestures
+            self._smooth_end(continuing=self._smooth is not None)
             self._smooth = {"label": label, "t0": now, "row": self._log_row(
                 label, self._conf(), "smooth: moving while held ..." if self._can_drive()
                 else "actions OFF - not executed")}
-        if not self._can_drive():
+        if not self._can_drive() or self._stop_wait is not None:
             return
         lead = float(getattr(self.rc, "SMOOTH_MAX_LEAD_MM", 30.0))
         if self.arm.live and self.arm.lead_mm() > lead:
@@ -139,28 +145,35 @@ class Controller:
         if self.arm.nudge(action, dt, self.rc.SMOOTH_SPEED):
             self._push_pose()               # throttled to 10 Hz in the link
 
-    def _smooth_end(self):
+    def _smooth_end(self, continuing=False):
+        """The held gesture is over. `continuing`: another gesture takes over at once, so the
+        robot is NOT stopped and the target is NOT pulled back to the robot's pose; it just
+        carries on in the new gesture's direction. Only when nothing follows does the real
+        arm stop where it is."""
         s, self._smooth = self._smooth, None
+        self._smooth_gap = None
         if not s:
             return
         held = time.perf_counter() - s["t0"]
         stopped = False
-        if (self._can_drive() and self.use_robot and self.enabled and self.arm.live
+        if (not continuing and self._can_drive() and self.use_robot and self.enabled and self.arm.live
                 and self.link.state == "connected" and self.link.pose is not None
                 and self.arm.lead_mm() > 2.0):
             # The real arm is still on its way to a target that is ahead of it. Let go of the
             # gesture = stop HERE: abort what is queued and take the arm's real pose as the
             # target, instead of letting it run on to where the target had got to.
+            # The pose the helper last reported can be up to 0.1 s older than the stop and
+            # adopting it would send the arm BACK. So nothing is pushed until a newer status
+            # arrives (_finish_stop, from tick), and only then is the target set to the pose.
             self.link.command("stop")
-            p = self.link.pose
-            self.arm.sync_to(p[0], p[1], p[2])
+            self._stop_wait = time.time()
             stopped = True
         if s["row"] is not None:
             t = self.arm.target
             s["row"]["action"] = (f"smooth: held {held:.1f} s -> base {t['base']:.0f}°, "
                                   f"reach {t['reach']:.0f}, z {t['z']:.0f} mm"
                                   + ("  (robot stopped where it was)" if stopped else ""))
-        if self._can_drive():
+        if self._can_drive() and not continuing and not stopped:
             self._push_pose(force=True)     # the final target, now
         if self.rec_active and held >= 0.05 and self._can_drive():
             self.rec_steps.append({"gesture": s["label"], "hold": round(held, 2)})
@@ -577,10 +590,17 @@ class Controller:
             elif self.recognition and self.gate.stable != "REST" and self._has_move(self.gate.stable):
                 active = self.gate.stable
         if active:
+            self._smooth_gap = None
             self._smooth_step(active, dt, now)
             self.gate.armed = False
         elif self._smooth:
-            self._smooth_end()
+            # The decoder may drop to REST for a moment between two gestures. Wait
+            # SMOOTH_GAP_S before treating that as "the gesture ended" (= stop the robot); the
+            # target does not advance meanwhile. A TEST button release already ended it.
+            if self._smooth_gap is None:
+                self._smooth_gap = now
+            if now - self._smooth_gap >= float(getattr(self.rc, "SMOOTH_GAP_S", 0.4)):
+                self._smooth_end()
         fired = self.gate.fire(now) if self.recognition else None
         if fired and not self.play_state:             # a playing recording owns the arm
             if not (self.smooth and self._has_move(fired)):
@@ -591,6 +611,7 @@ class Controller:
             self.rate = self._rate_n / (now - self._rate_t)
             self._rate_t, self._rate_n = now, 0
 
+        self._finish_stop()
         self.arm.animate(dt)
         self._push_pose()
 
@@ -713,7 +734,22 @@ class Controller:
         self.synced = False
         self.sync_note = ""
 
+    def _finish_stop(self):
+        """After a smooth-mode "stop": once the helper has reported a pose measured AFTER the
+        stop (its status comes every 0.1 s, so within ~0.15 s), adopt it as the target."""
+        if self._stop_wait is None:
+            return
+        l = self.link
+        if (l.state == "connected" and l.pose is not None
+                and l.last_status > self._stop_wait + 0.12) or time.time() - self._stop_wait > 1.0:
+            self._stop_wait = None
+            if l.pose is not None:
+                self.arm.sync_to(l.pose[0], l.pose[1], l.pose[2])
+            self._push_pose(force=True)
+
     def _push_pose(self, force=False):
+        if self._stop_wait is not None:
+            return                           # holding still until the stopped pose is known
         if self.use_robot and self.enabled:
             if self.link.alarm:
                 self.enabled = False

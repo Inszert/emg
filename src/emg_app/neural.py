@@ -495,7 +495,25 @@ class NeuralEngine:
         self._history.clear()
         self.last = None
 
-    def _load_calibration(self, mode: str = None) -> bool:
+    def _v3_template_labels(self, worker_meta: dict = None) -> List[str]:
+        """
+        The template labels a net of this engine needs, [] when none does.
+
+        From the worker's own report once it has one (the checkpoint is the fact), else from
+        the sidecars of the selected checkpoints, so the refusal can happen before a subprocess
+        is spawned. `input == "v3_templates"` marks such a net; old checkpoints have no key.
+        """
+        if worker_meta is not None:
+            if worker_meta.get("input") == "v3_templates":
+                return [str(x) for x in worker_meta.get("template_labels") or []]
+            return []
+        for path in self.model_paths():
+            block = load_nn_stats(path) or {}
+            if block.get("input") == "v3_templates":
+                return [str(x) for x in block.get("template_labels") or []]
+        return []
+
+    def _load_calibration(self, mode: str = None, worker_meta: dict = None) -> bool:
         """
         Resolve the current wearer's calibration for the net's own mode.
 
@@ -519,6 +537,10 @@ class NeuralEngine:
             block = block if isinstance(block, dict) else {}
             mode = block.get("mode", "off") or "off"
         self.calibration_mode = mode
+        if mode != "affine" and self._v3_template_labels(worker_meta):
+            self.status = (f"this net reads V3 templates, which exist only on the 'affine' "
+                           f"calibrated scale, but it reports {mode!r}; refusing")
+            return False
         if mode == "off":
             return True
 
@@ -529,12 +551,22 @@ class NeuralEngine:
                 f"and {cfg.PERSON_ID} has none. Press CALIBRATE, or retrain the "
                 f"net with:  python training/train_nn.py --calibration off")
             return False
-        resolved = resolve_calibration(record, mode)
+        labels = self._v3_template_labels(worker_meta)
+        resolved = resolve_calibration(record, mode,
+                                       template_labels=labels or None)
         if resolved is None:
             _ok, problems = validate_calibration(record)
             self.status = (
                 f"{cfg.PERSON_ID}'s calibration cannot be applied in {mode!r} "
                 f"mode: {problems[0] if problems else 'invalid record'}")
+            return False
+        if labels and "templates" not in resolved:
+            #  The V3 net reads the wearer's per-gesture templates. Without them it would have
+            #  to be fed someone else's or none -- refuse, like the ML path does.
+            self.status = (
+                f"this net needs a V3 calibration (per-gesture templates for "
+                f"{', '.join(labels)}) for {cfg.PERSON_ID}; press CALIBRATE and choose V3, "
+                f"or select a net that does not use templates")
             return False
         self.calibration = resolved
         self.calibration_note = (
@@ -714,8 +746,10 @@ class NeuralEngine:
         #  sidecar is a convenience, the weights are the fact.
         worker_mode = str((payload.get("calibration") or {}).get("mode",
                                                                  "off"))
-        if worker_mode != self.calibration_mode:
-            if not self._load_calibration(worker_mode):
+        needs_v3 = payload.get("input") == "v3_templates"
+        have_v3 = bool(self.calibration and "templates" in self.calibration)
+        if worker_mode != self.calibration_mode or needs_v3 != have_v3:
+            if not self._load_calibration(worker_mode, worker_meta=payload):
                 self.state = "error"
                 self.stop_quietly()
                 return
@@ -727,6 +761,7 @@ class NeuralEngine:
         device = (payload.get("device") or {}).get("device", "?")
         self.status = f"ready on {device}"
         self._send_adaptation()
+        self._send_templates()
 
     # -- adaptation to the person ---------------------------------------------
 
@@ -760,7 +795,46 @@ class NeuralEngine:
         except (OSError, ValueError):
             pass
 
+    def reload_calibration(self) -> bool:
+        """
+        The wearer re-calibrated while the net runs: resolve it again and hand the worker the new
+        templates. When the new record cannot serve a V3 net the worker's templates are CLEARED
+        (it then refuses windows) instead of keeping the previous wearer's / sweep's.
+        """
+        ok = self._load_calibration(self.calibration_mode,
+                                    worker_meta=self.meta or None)
+        process = self._process
+        if ok:
+            self._send_templates()
+        elif process is not None and process.stdin is not None and self.state == "ready":
+            try:
+                process.stdin.write(json.dumps({"cmd": "templates", "id": -1,
+                                                "templates": None}) + "\n")
+                process.stdin.flush()
+            except (OSError, ValueError):
+                pass
+        return ok
+
+    def _send_templates(self) -> None:
+        """Give a ready worker the wearer's V3 templates (only nets with the V3 input use them)."""
+        process = self._process
+        cal = self.calibration or {}
+        if (self.state != "ready" or process is None or process.stdin is None
+                or "templates" not in cal):
+            return
+        request = {"cmd": "templates", "id": -1,
+                   "labels": list(cal.get("template_labels") or []),
+                   "templates": np.asarray(cal["templates"], dtype=float).tolist(),
+                   "eps": float(cal["eps"])}
+        try:
+            process.stdin.write(json.dumps(request) + "\n")
+            process.stdin.flush()
+        except (OSError, ValueError):
+            pass
+
     def _on_out(self, payload: dict) -> Optional[NeuralPrediction]:
+        if "templates" in payload and not payload.get("probs"):
+            return None                      # the acknowledgement of a `templates` command
         if "adapted" in payload:
             #  The acknowledgement of an `adapt` command, not a prediction.
             self.adapted_members = int(payload.get("adapted") or 0)

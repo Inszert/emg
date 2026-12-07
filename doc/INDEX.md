@@ -17,6 +17,7 @@ Súbory zostávajú na svojich miestach, lebo generátory v `src/tools/` do `doc
 
 ## 2. Inštalácia a obsluha
 
+- `INSTALL_NEW_PC.md` – **kompletný postup na novom PC**: git, Python, balíky, torch, ovládače, armband, 32-bitový Python a Dobot SDK, modely, riešenie problémov
 - `install_windows.md`, `install_linux.md` – inštalácia
 - `GUIDE.md` – príručka k nastaveniam
 - `MANUAL.md` – kompletný manuál

@@ -990,10 +990,20 @@ CALIBRATION_DERIVE_EFFORT_PERCENTILE = 95.0
 CALIBRATION_GESTURE_SECONDS = 2.5
 #  Calibration V2 (emg_app/calibration_v2.py): every gesture REPS times, interleaved, then an
 #  optimisation against the classifier in use that takes about SECONDS.
-CALIBRATION_V2_REPS = 3
+CALIBRATION_V1_REPS = 1                 # V1: holds per gesture (1 = the quick sweep; more are pooled)
+CALIBRATION_V2_REPS = 3                 # V2: holds per gesture (at least 2)
+CALIBRATION_MAX_REPS = 10               # the most holds per gesture the dialog offers (either version)
 CALIBRATION_V2_HOLD_SECONDS = 3.0
 CALIBRATION_V2_SECONDS = 20.0
 CALIBRATION_VERSION_DEFAULT = 1         # 1 = the quick sweep, 2 = supervised (N holds per gesture)
+#  Calibration V3 (doc/ROBOT_CONTROL_CALIBRATION_V3_DESIGN.md): V2 + per-gesture TEMPLATES in the
+#  record + the "v3" feature family. OFF by default; when OFF nothing in the application changes.
+#  A V3 record only helps a model TRAINED with feature_set "v3" (none exists until it is retrained).
+CALIBRATION_V3_ENABLED = False          # master switch (robot app: SETTINGS and the CALIBRATE window)
+CALIBRATION_V3_REPS = 3                 # V3: holds per gesture (at least 2; same plan as V2)
+CALIBRATION_V3_MOTION_CHECK = True      # optional last step: MOVE AT REST, checked after SAVE
+CALIBRATION_V3_MOTION_SECONDS = 15.0
+CALIBRATION_V3_MOTION_WARN = 0.05       # share of moving-at-rest windows that would fire the robot
 
 # Which gestures the sweep cues. None = every entry in GESTURES except REST,
 # which is always captured first and separately because it sets the floor.

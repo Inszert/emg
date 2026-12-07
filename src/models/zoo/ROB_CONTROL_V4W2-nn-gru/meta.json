@@ -1,0 +1,61 @@
+{
+ "id": "ROB_CONTROL_V4W2-nn-gru",
+ "family": "nn",
+ "name": "ROB_CONTROL_V4W2 NN-gru",
+ "kind": "gru",
+ "description": "ROB_CONTROL_V4W2: single-layer GRU + attention pooling over time  Fitted on ALL windows of Dano, Betka, Bruno, Miso (not leave-one-person-out, so no subject-independent score); 8 gestures incl. UP and DOWN, which only Dano recorded.",
+ "file": "model.pt",
+ "sidecar": "model.json",
+ "params": 4585,
+ "size_bytes": 24333,
+ "scores": {
+  "window_acc": null,
+  "window_acc_std": null,
+  "macro_f1": null,
+  "vote_acc": null,
+  "per_person": {},
+  "seeds": 1,
+  "seed_std": null,
+  "protocol": "NOT cross-validated across people: fitted once on all windows of Dano, Betka, Bruno, Miso. POINT and FINGERS_IN_HLAFWAY exist for Dano only.",
+  "n_people": 4,
+  "cross_validated": false,
+  "recording_grouped_cv": null
+ },
+ "latency_ms": 1.0850499966181815,
+ "latency_note": "batch of 1 on CUDA, synchronised, machine not idle",
+ "setup": {
+  "window_s": 0.7,
+  "overlap": 0.75
+ },
+ "trained_with": {
+  "augment": [],
+  "adapt": false,
+  "calibration": "affine"
+ },
+ "compat": {
+  "labels": [
+   "DOWN",
+   "FIST",
+   "OPEN",
+   "REST",
+   "THUMB_UP",
+   "UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ],
+  "window_s": 0.7,
+  "win_samples": 42,
+  "n_channels": 8,
+  "calibration_mode": "affine"
+ },
+ "n_windows": 159729,
+ "created_iso": "2026-12-07T14:19:19.514",
+ "rob_control": "V4W2",
+ "trained_on_persons": [
+  "Dano",
+  "Betka",
+  "Bruno",
+  "Miso"
+ ],
+ "data_digest": "57f1590cc33a5012"
+}

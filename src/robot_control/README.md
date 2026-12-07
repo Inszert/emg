@@ -44,6 +44,8 @@ recording ("PICK AND PLACE") and the gesture history. Regenerate this and the pi
 
 Everything is run from `src/`. Windows is the supported platform.
 
+**On a new PC, follow [`doc/INSTALL_NEW_PC.md`](../../doc/INSTALL_NEW_PC.md)**: the whole way from an empty Windows to a moving robot (drivers, Python, torch, the 32-bit helper, what is and is not in git). The two sections below are the short version.
+
 ### 1. The application (64-bit Python)
 
 ```powershell
@@ -68,7 +70,7 @@ BLED112 dongle; **close the EMG recorder first**, only one process may hold its 
    | `DOBOT_SDK_DIR` | the SDK folder from step 2 |
    | `BRIDGE_SERIAL` | `""` (recommended): find the Dobot on whatever COM port it is on. A port such as `"COM5"` is only tried *first* |
    | `END_EFFECTOR` | `"suction"` (this robot), `"gripper"` or `"none"` |
-   | `BRIDGE_SPEED_PERCENT` | robot speed ratio 1-100, **start low** (default 10) |
+   | `BRIDGE_SPEED_PERCENT` | robot speed ratio 1-100, default **50** (medium-fast). Every powered test so far ran at 10-40 %, so on a new set-up lower it first |
 
 4. **Close DobotStudio / DobotLab / DobotLink**: they hold the robot's port ("port occupied").
 5. First contact: run `robot_check.py` (32-bit Python), a step-by-step check that asks before anything moves
@@ -154,19 +156,19 @@ hit rate **83 % → 94 %**. These are offline numbers, not live ones.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `MIN_CONFIDENCE` | 0.5 | below this the answer counts as REST |
-| `STABLE_PREDICTIONS` | 2 | the same gesture this many answers in a row |
-| `CONFIRM_S` | 0.15 s | ...and above the confidence limit for at least this long (the longer rule decides) |
-| `COOLDOWN_S` | 0.8 s | minimum wait after *any* action |
-| `SAME_GESTURE_WAIT_S` | 2.0 s | the *same* gesture may count again only this long after it last counted |
+| `MIN_CONFIDENCE` | 0.7 | below this the answer counts as REST |
+| `STABLE_PREDICTIONS` | 4 | the same gesture this many answers in a row |
+| `CONFIRM_S` | 0.2 s | ...and above the confidence limit for at least this long (the longer rule decides) |
+| `COOLDOWN_S` | 0 s | minimum wait after *any* action |
+| `SAME_GESTURE_WAIT_S` | 1.3 s | the *same* gesture may count again only this long after it last counted |
 | `REPEAT_S` | 1.2 s | a held gesture repeats its step this often (`0`/`None` = once) |
 | `PREDICTION_TIMEOUT_S` | 2.0 s | no fresh answer for this long → REST (the robot holds) |
 | `INTERVAL_MS` | `None` | how often the classifier runs (`None` = the EMG app's own 150 ms) |
 
 "Fast" profile: `STABLE_PREDICTIONS = 1`, `CONFIRM_S = 0.0` (about 0.2 s quicker, least tolerant of a noisy
 band). With the legacy decoder use `MIN_CONFIDENCE 0.65`, `STABLE_PREDICTIONS 3`, `CONFIRM_S 0.3`. All of these
-are editable in SETTINGS and saved to `robot_settings.json`, which overrides the defaults above (on this machine
-`COOLDOWN_S` is 0.6 and `SAME_GESTURE_WAIT_S` 1.2).
+are editable in SETTINGS and saved to `robot_settings.json`, which overrides the defaults above (on this machine it
+holds the same values as the defaults).
 
 ---
 
@@ -237,13 +239,17 @@ window shows how old it is and asks you to press CALIBRATE if you put the band o
 
 | | V1 (default) | V2 (supervised) |
 |---|---|---|
-| Procedure | REST, then **one** take per gesture | REST, then every gesture `CALIBRATION_V2_REPS` times (3, up to 5), interleaved |
-| Fit | per channel: the loudest 95th percentile over the gestures | robust steady levels matched to the training templates, then a refinement against the classifier in use (coordinate descent on per-channel log-gains, penalty 0.01, clamped to 0.5-2×); ~20-40 s in a background thread |
-| Safety net | each take is judged as it lands (contrast ≥ 2× over rest, level ≥ 60 counts) and can be redone | a **leave-one-hold-out gate**: if V2 does not beat V1 on held-out holds, V1's result is used |
+| Procedure | REST, then **one** take per gesture (default; the *repeats* box can raise it to 10, the holds of a gesture are then pooled) | REST, then every gesture `CALIBRATION_V2_REPS` times (3 by default, 2 to 10), interleaved |
+| Fit | per channel: the loudest 95th percentile over the gestures (with several holds per gesture: over all the usable holds of that gesture together, so one sloppy hold is outvoted) | robust steady levels matched to the training templates, then a refinement against the classifier in use (coordinate descent on per-channel log-gains, penalty 0.01, clamped to 0.5-2×); ~20-40 s in a background thread |
+| Safety net | each take is judged as it lands (contrast ≥ 2× over rest, level ≥ 60 counts) and can be redone | a **leave-one-hold-out gate** (one fold per hold, so more repeats = more folds): if V2 does not beat V1 on held-out holds, V1's result is used |
 | Output | `calibration.json` | the same record shape, plus `calibration_v2_report.json` |
 
-Pick the version in the dialog (a drop-down plus the number of repetitions). Defaults in `emg_app/config.py`:
-`CALIBRATION_V2_REPS = 3`, `CALIBRATION_V2_HOLD_SECONDS = 3.0`, `CALIBRATION_V2_SECONDS = 20.0`,
+Pick the version in the dialog (a drop-down plus the **repeats** box, which works for both versions and is locked
+once the first take exists; each version remembers its own number). With V1 the plan keeps its plain names
+(`FIST`) at 1 repeat and becomes `FIST #1`, `FIST #2` ... above that; the take list, *double-click to redo* and SAVE
+work the same. A V2 save takes about 20 s plus ~4 s per repeat (measured: 3 repeats 28 s, 6 repeats 40 s on this
+PC). Defaults in `emg_app/config.py`: `CALIBRATION_V1_REPS = 1`, `CALIBRATION_V2_REPS = 3`,
+`CALIBRATION_MAX_REPS = 10`, `CALIBRATION_V2_HOLD_SECONDS = 3.0`, `CALIBRATION_V2_SECONDS = 20.0`,
 `CALIBRATION_VERSION_DEFAULT = 1`. Code: `calibrator.py` here, the maths in `emg_app/calibration_v2.py`.
 
 **Benchmark** (`tools/calib_v2_bench.py`, leave-one-person-out models, 3 people, k holds per gesture):
@@ -255,6 +261,83 @@ Pick the version in the dialog (a drop-down plus the number of repetitions). Def
 
 V2 did **not** help the hardest wearer (Barbora). Step-by-step on real signals:
 `../../doc/ROBOT_CONTROL_CALIBRATION_V2_VISUAL.html`.
+
+### Calibration V3 (optional, OFF by default, models NOT retrained yet)
+
+**What it is.** V3 = the V2 procedure unchanged (REST, every gesture N times, the same optimisation) **plus
+per-gesture templates**: for each gesture the wearer's own calibrated channel pattern (the median over the steady
+windows of all accepted holds, REST included). They are stored in `calibration.json` under a `"v3"` block, so a V3
+record is a strict superset of a V1/V2 one: every older model keeps reading only `rest` / `reference` and behaves
+exactly as before. A new feature family `"v3"` (relations between channels, the trend in time, and the window
+compared with the wearer's own templates; `emg_app/features.py`) is computed in the one shared path
+(`model_feature_vector`) for training and live. The idea and the offline measurements are in
+`../../doc/ROBOT_CONTROL_CALIBRATION_V3_DESIGN.md`.
+
+**Switch.** `CALIBRATION_V3 = False` in `robot_config.py`, a tick box in **SETTINGS** (group CALIBRATION, saved with
+APPLY + SAVE) and a tick box in the **CALIBRATE** window. While it is OFF the CALIBRATE window offers V1 and V2
+only and nothing in the application changes. ON adds a third choice, V3. Numbers in `emg_app/config.py`:
+`CALIBRATION_V3_REPS = 3` (at least 2), `CALIBRATION_V3_MOTION_CHECK = True`, `CALIBRATION_V3_MOTION_SECONDS = 15`,
+`CALIBRATION_V3_MOTION_WARN = 0.05`.
+
+**What the wearer does.** The V2 plan, plus an optional last step **MOVE AT REST** (15 s: the hand completely
+relaxed, the arm swinging or walking on the spot). It is only *checked*, never fitted: after SAVE the classifier in
+use scores it and the window says how often it would have moved the robot ("while moving at rest N % of windows
+would have moved the robot"; amber advice above 5 %). The raw capture is kept as
+`datasets/<person>/_calibration/calibration_motion_rest.npz` (not training data; the underscore folder keeps dataset discovery away from it). SAVE does not wait for this step.
+
+**Quality gate at SAVE (advice, never a block).** A leave-one-hold-out check of the templates, and a list of
+gesture pairs whose templates are almost the same (cosine above 0.97). A gesture whose holds were all too weak, or
+whose template is not finite / negative / built from fewer than 4 windows, gets **no template** (never repaired, never
+borrowed); if no template survives, the plain V2 record is saved and the window says why. The report is
+`calibration_v3_report.json` beside the V2 one.
+
+**When it is better, and the caveats (read them).** In the offline harness (5 people, leave-one-person-out, 6 shared
+gestures) a model with the v3 family and artefact/gain augmentation scored about +9 points on clean data (driven
+by the hardest wearer Barbora, +27; the other four -0.6 to +9, partly within the noise) and +14 points under
+*simulated* arm-swing noise, with false gestures on resting windows dropping from about 20 % to about 0 %.
+**Every noise number is simulated**; no noisy EMG has been recorded. Templates and test clips of the harness came
+from the same sitting, the one "band put on again" result rests on a single person, the dropout of a pod is not
+fixed, and UP / DOWN were not part of it. **Nothing of this is verified live.**
+
+**It does nothing until a model is retrained.** The deployed models (V1-V4) read `level` features. A V3 record
+with such a model changes nothing (the window tells you so after SAVE). A model trained with the `v3` family
+**refuses** to run for a wearer whose record has no templates for all its gestures (message: press CALIBRATE and
+choose V3). **No `v3` model has been trained yet** (this was implemented without training anything).
+
+**How to retrain for V3 (code ready, NOT run).** `training/train_rob_control.py --v3` trains the recipe of
+`ROB_CONTROL_V4W2` (0.7 s windows, all data incl. WAVE_RIGHT, transitions, 12 of Dano's real sweeps, 2 stitchings)
+into three new zoo ids next to it; nothing existing is overwritten (an existing id is refused unless `--force`):
+
+| id | what | command |
+|---|---|---|
+| `ROB_CONTROL_V5CALIBV3` | GRU on the calibrated windows, training with gain + arm-swing artefact augmentation | `python training\train_rob_control.py --v3 --nn-only` |
+| `ROB_CONTROL_V5CALIBV3-circ` | the same with `circ_gru` (second architecture, optional) | `python training\train_rob_control.py --v3 --nn-only --nn-kind circ_gru` |
+| `ROB_CONTROL_V5CALIBV3-ml` | soft vote of ExtraTrees-500-leaf3 + RF-500-leaf3 on the `v3` feature family (templates per wearer, derived from their recordings; gain + artifact augmentation, 1 copy) | `python training\train_rob_control.py --v3 --ml-only` |
+
+Both nets in one go: `--v3 --nn-only --nn-kind gru circ_gru`. Everything at once: `--v3 --nn-kind gru circ_gru`.
+First look at the plan, which trains nothing: `python training\train_rob_control.py --v3 --dry-run`. The net only
+sees calibrated windows (its input does not change in V3); the ML model needs the templates, so it **refuses** a
+wearer without a V3 record. Each meta.json says it is a V3 model. The sweeps used for the variants get templates
+derived under their own rest / reference. Scoring caveat: nothing here is cross-validated across people (like V4W2);
+a leave-one-person-out comparison with the V2 models has to leave out the held-out person's template recordings
+(`ml_cv.score_mask(D)`), and `train_model.py` prints that warning for its own sweep. Then select the model in
+MODELS, switch V3 ON, CALIBRATE with V3 once per wearer, and compare with the V2 record by TEST MODEL; a real noisy
+protocol (design document, section 5.2) comes before trusting it. Tests without training:
+`tests\test_rob_v3_training.py`.
+
+**A net that really reads the V3 calibration: `ROB_CONTROL_V6V3IN` (code ready, NOT trained).** The two nets above
+see only the plain calibrated window, so they ignore the templates (`results/v5calibv3_test.md`: worse than V4W2).
+`gru_v3` also gets, per window, the relations between channels per time step (log-ratio to the channel geometric
+mean) and the window's cosine / CLR distance / log level ratio to each of the wearer's gesture templates (the same
+numbers the V3 ML model uses, `emg_app.features.nn_v3_input`, one function for training, the live worker and the
+comparison tool). It needs **V3 calibration ON and a V3 record with templates for all gestures**; for a wearer
+without one the net **refuses** to start (message: CALIBRATE, version V3), exactly like the V3 ML model. Old
+checkpoints are unchanged (a test compares them with the committed worker bit for bit). Plan first, nothing is
+trained: `python training\train_rob_control.py --v3-input --dry-run`. To train (GPU, from `src`, V4W2 recipe, id is
+refused if it exists): `python training\train_rob_control.py --v3-input`. Compare with V4W2 before trusting it:
+`python tools\test_v5calibv3.py --new ROB_CONTROL_V6V3IN --old ROB_CONTROL_V4W2-nn-gru --out results\v6v3in_test.md`
+(in-sample, simulated noise; section 2b shows whether the net really uses the templates). Tests:
+`tests\test_nn_v3_input.py`. Nothing here is measured on real data yet.
 
 **Band-orientation alert.** After every take the calibration compares the wearer's profile with the training
 profile under all 16 rotations/mirrors of the 8-pod ring (`emg_app/band_check.py`). If the band sits mirrored or
@@ -364,7 +447,7 @@ Behaviour that keeps the robot safe:
 - On connect the arm starts from the robot's **real pose** (`SYNC_FROM_ROBOT`), never jumping to `START_POSE`;
   if that pose is outside the limits, actions stay locked and the window says why.
 - First time on hardware: `--source manual`, hand near the power switch, `BRIDGE_SPEED_PERCENT` low (config
-  default 10; this machine's settings file has 40).
+  default 50, which is fast; every powered test so far used 10-40 %, `robot_check.py` never exceeds 10 %).
 
 ---
 
@@ -417,11 +500,18 @@ long each gesture was held. Giving a command yourself stops a running playback.
 
 The **SMOOTH** button (the choice is remembered). Off: one step per confirmed gesture (repeated every
 `REPEAT_S` while held). On: the target moves **continuously while a gesture is active** (or a TEST button is
-held) at `SMOOTH_SPEED` (25°/s, 35 mm/s by default) and stops when it ends. Grip and HOME still happen once.
+held) at `SMOOTH_SPEED` (25°/s, 35 mm/s by default) and stops when the gestures end. Grip and HOME still happen once.
+
+**Gestures follow each other without stopping.** Going straight from one movement gesture to another (WAVE_LEFT →
+FIST ...) just changes the direction of the target; nothing is stopped or pulled back in between. The decoder
+may drop to REST for a moment on the way, so the robot is only stopped when no gesture took over within
+`SMOOTH_GAP_S` (0.4 s; `0` = stop at the first REST). Releasing a TEST button still stops it at once.
 
 On the real robot the target never runs more than `SMOOTH_MAX_LEAD_MM` (30 mm) ahead of the arm's real pose,
-and when the gesture ends the robot is **stopped where it is**: its queue is aborted and the target is set to its
-real pose, instead of running on to where the target had got to. The motion is made of short point-to-point
+and when the gestures end (and none follows within `SMOOTH_GAP_S`) the robot is **stopped where it is**: its queue is
+aborted and, once the helper has reported a pose measured *after* the stop, the target is set to that pose, instead of
+running on to where the target had got to. (The pose is taken only after the stop: an older status made the arm
+travel back a few millimetres, found and fixed on 2026-12-07.) The motion is made of short point-to-point
 moves (about 10 per second), so on the real arm it can look slightly stepped; true continuous motion would need
 Dobot's jog mode, which is not used.
 
@@ -475,6 +565,7 @@ the range shown.
 | Picture | `SIM_SPEED` turn / move speed | 5-360 °/s, 5-500 mm/s |
 | Smooth mode | `SMOOTH_SPEED` turn / move speed | 2-120 °/s, 2-200 mm/s |
 | Smooth mode | `SMOOTH_MAX_LEAD_MM` real robot: target may run ahead by | 5-100 mm |
+| Smooth mode | `SMOOTH_GAP_S` a gesture gap this short does not stop the robot | 0-2 s |
 | Target limits | base angle min / max, reach min / max, height min / max | within the hard caps above |
 | Joint limits | J2, J3 min / max, J3−J2 min | within the hard caps above |
 | When a gesture counts | `MIN_CONFIDENCE` | 0.3-1.0 |
@@ -503,14 +594,14 @@ source's person / session / sequence, `CALIBRATION_GESTURES` and `CALIBRATE_AT_S
 | `arm.py` | target pose, limits, kinematics, smooth nudging |
 | `arm3d.py` | the 3D simulation: drawing, objects, picking, stacking |
 | `gui.py`, `dialogs.py` | the window, the CALIBRATE and MODELS windows |
-| `calibrator.py` | guided calibration V1 / V2 |
+| `calibrator.py` | guided calibration V1 / V2 / V3 (V3 optional) |
 | `recordings.py` | the saved command sequences |
 | `robot_link.py`, `bridge32.py` | the real-robot link |
 | `robot_check.py`, `robot_measure.py`, `robot_record_limits.py`, `robot_corners.py`, `robot_base_test.py` | hardware checks (below) |
 
 Written at run time (next to the code unless noted): `robot_settings.json` (SETTINGS), `selection.json` (the chosen
 models), `recordings.json`, `sim_scene.json` (your objects), `logs/predictions_*.jsonl`, and the calibration under
-`datasets/<person>/` (`calibration.json`, `calibration_log.jsonl`, `calibration_v2_report.json`).
+`datasets/<person>/` (`calibration.json`, `calibration_log.jsonl`, `calibration_v2_report.json`, and with V3 `calibration_v3_report.json`, `_calibration/calibration_motion_rest.npz`).
 `selection.before_v3.json` and `robot_settings.before_*.json` are backups of earlier choices.
 
 A map of the whole project, with a description of every file, is in
@@ -524,6 +615,9 @@ A map of the whole project, with a description of every file, is in
 python tests\test_decoder.py            # the HMM decoder
 python tests\test_calibration_v2.py     # calibration V2 maths
 python tests\test_calibrator_v2.py      # the guided calibrator
+python tests\test_calibration_v3.py     # calibration V3: features, templates, refusals (no hardware)
+python tests\test_calibrator_v3.py      # V3 in the calibrator and its ON/OFF switch
+python tests\test_rob_v3_training.py    # the V3 training code on a few windows (CPU, trains nothing)
 python tests\test_band_check.py         # the band-orientation check
 python robot_control\bridge32.py --simulate    # the helper with no robot
 python tools\make_robot_screens.py      # drives the window in simulation, writes all the pictures above (window, 3D scenes, SETTINGS, MODELS, CALIBRATE)
@@ -551,7 +645,10 @@ Verified (scripted tests, screenshots, the helper's `--simulate` mode, and earli
 - the whole simulation, recordings, smooth mode and the window layout;
 - the limits and joint limits on the real arm (corners, base turns, alarm boundaries, 2026-12-02);
 - smooth mode against a simulated helper: the target ran 13 mm ahead, and on release the robot stopped where it
-  was and the target followed it;
+  was and the target followed it; a gesture followed directly by another (or through a 0.2 s REST) issued **0**
+  stop commands, where the version before issued one (the helper is simulated, the real arm was not re-tested);
+- calibration with several holds per gesture (V1 and V2, up to 6 repeats tried) on a fake armband
+  (`tests/test_calibrator_reps.py`, 33 checks);
 - the Dobot port search against a fake SDK (configured port, then automatic, then every reported port).
 
 **Not verified on hardware:** models V3, V4 and V4W live (the offline numbers above are not live results); whether
