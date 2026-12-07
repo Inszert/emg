@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/legacy/myo.py": {
+      "name": "Myo",
+      "description": "The original k-NN gesture demo on the Myo; retired, kept for the record."
+    },
+    "src/legacy/test_myo.py": {
+      "name": "Myo tests",
+      "description": "The original matplotlib EMG monitor; the reference for how the Myo connection definitely works."
+    },
+    "src/legacy/train_torch.py": {
+      "name": "Train torch",
+      "description": "================================================================================ CUDA DEEP-MODEL TRAINER (1D-CNN / LSTM / CNN-LSTM) ===================================================================="
+    }
+  }
+}

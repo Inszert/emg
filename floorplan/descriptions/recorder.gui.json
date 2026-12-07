@@ -1,0 +1,40 @@
+{
+  "files": {
+    "src/emg_app/gui/__init__.py": {
+      "name": "Gui package",
+      "description": "The Qt user interface."
+    },
+    "src/emg_app/gui/decision_trail.py": {
+      "name": "Decision trail",
+      "description": "MODEL STATS views: DECISION TRAIL and FEATURE SPACE."
+    },
+    "src/emg_app/gui/icon.py": {
+      "name": "Icon",
+      "description": "The application icon."
+    },
+    "src/emg_app/gui/plot.py": {
+      "name": "Plot",
+      "description": "EmgPlotWidget: the live / review graph."
+    },
+    "src/emg_app/gui/qt.py": {
+      "name": "Qt",
+      "description": "Qt imports, guarded so the data layer can be used without a display."
+    },
+    "src/emg_app/gui/theme.py": {
+      "name": "Theme",
+      "description": "The stylesheet and class colours."
+    },
+    "src/emg_app/gui/tokens.py": {
+      "name": "Tokens",
+      "description": "Design tokens: spacing, font sizes, radii and colours."
+    },
+    "src/emg_app/gui/widgets.py": {
+      "name": "Widgets",
+      "description": "Small shared widgets and layout helpers."
+    },
+    "src/emg_app/gui/workers.py": {
+      "name": "Workers",
+      "description": "Background QObjects: dataset export and the training job watcher."
+    }
+  }
+}

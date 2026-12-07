@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/tools/run_tests.py": {
+      "name": "Run tests",
+      "description": "Run the project's check scripts one after another and print one line each."
+    },
+    "src/tools/training_history.py": {
+      "name": "Training history",
+      "description": "Every training run that was saved, read and tabulated -- the history a report needs to say how the numbers got to where they are and what each run cost."
+    }
+  }
+}

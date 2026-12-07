@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/emg_app/app.py": {
+      "name": "Emg app app",
+      "description": "Entry point: console setup, --summary and main()."
+    },
+    "src/emg_dataset_tool.py": {
+      "name": "Emg dataset tool",
+      "description": "================================================================================ MYO EMG DATASET TOOL ================================================================================"
+    }
+  }
+}

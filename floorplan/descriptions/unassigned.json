@@ -1,0 +1,20 @@
+{
+  "files": {
+    "push_all.ps1": {
+      "name": "Push all",
+      "description": "Pushes the current branch to every configured git remote; remotes with a different history get one snapshot commit of src/ and doc/."
+    },
+    "src/results/gru_versions/mock_report.html": {
+      "name": "Mock report",
+      "description": "Report page: GRU verzie (bez V, s V, V1–V4W) – férové porovnanie (mimo článku)"
+    },
+    "src/results/gru_versions/run_all.sh": {
+      "name": "Run all",
+      "description": "wait for the running V4W training (GPU) to finish"
+    },
+    "src/results/run_v4.sh": {
+      "name": "Run v4",
+      "description": "Trains the ROB_CONTROL_V4 classifier and net with transitions and multi-calibration, writing logs to results/."
+    }
+  }
+}

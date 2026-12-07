@@ -1,0 +1,24 @@
+{
+  "updatedAt": "2026-12-07T12:00:00Z",
+  "tasks": [
+    {
+      "title": "Robot simulation and recordings",
+      "request": "Make the simulated robot look real, add objects, suction pick-up, recordings and playback on the real robot",
+      "summary": "The simulation now draws a Dobot-style arm with a background and movable objects the tool can pick up and stack. Command sequences can be recorded and replayed, also on the real robot.",
+      "items": [
+        { "ref": "src/robot_control/arm3d.py", "change": "changed", "note": "Redrawn like the real Magician, with objects that can be toggled, dragged, picked up by suction or gripper and stacked." },
+        { "ref": "src/robot_control/recordings.py", "change": "new", "note": "Stores recorded command sequences by name and never overwrites an existing one." },
+        { "ref": "src/robot_control/controller.py", "change": "changed", "note": "Records and plays back sequences, and homes the simulated arm when no robot is connected." }
+      ]
+    },
+    {
+      "title": "Smooth mode and window layout",
+      "request": "Smooth movement while a gesture is held; fix the full-screen window with no visible close or CLEAR HISTORY button",
+      "summary": "A SMOOTH switch moves the arm continuously while a gesture or TEST button is held. The top buttons now sit in two rows with an EXIT button so nothing runs off a smaller screen.",
+      "items": [
+        { "ref": "src/robot_control/arm.py", "change": "changed", "note": "Adds continuous nudging with limits and a measure of how far the target leads the real arm." },
+        { "ref": "src/robot_control/gui.py", "change": "changed", "note": "Two button rows, an EXIT button and a narrower scene row so the window fits a 1536 px screen." }
+      ]
+    }
+  ]
+}

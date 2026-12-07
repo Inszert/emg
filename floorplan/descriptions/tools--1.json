@@ -1,0 +1,164 @@
+{
+  "files": {
+    "src/tools/ablation_ml.py": {
+      "name": "Ablation ml",
+      "description": "Ablation study for the ML classifier: which switches earn their place as defaults, and whether voting beats its members."
+    },
+    "src/tools/ablation_nn.py": {
+      "name": "Ablation nn",
+      "description": "Ablation study for the neural nets: which switches earn their place as defaults."
+    },
+    "src/tools/adapt_fallback_ml.py": {
+      "name": "Adapt fallback ml",
+      "description": "How much does an ML model trained WITH adaptation lose if the person's statistics are missing and the stored global ones are used instead?"
+    },
+    "src/tools/bench_models.py": {
+      "name": "Bench models",
+      "description": "Time the deployed models per live window, on real recordings."
+    },
+    "src/tools/bench_zoo.py": {
+      "name": "Bench zoo",
+      "description": "Latency of every zoo model for ONE live window, on an idle machine."
+    },
+    "src/tools/calib_v2_ablation.py": {
+      "name": "Calib v2 ablation",
+      "description": "Ablation of calibration V2 design choices, same protocol as calib_v2_bench (k holds, LOPO models)."
+    },
+    "src/tools/calib_v2_bench.py": {
+      "name": "Calib v2 bench",
+      "description": "Honest offline benchmark of calibration V1 vs V2."
+    },
+    "src/tools/collect_results.py": {
+      "name": "Collect results",
+      "description": "Collect every measurement into ONE file, results/experiments.json, which the documentation tables, the GUI stars and the figures read."
+    },
+    "src/tools/comb_test_report.py": {
+      "name": "Comb test report",
+      "description": "Turn one nn_ml_comb_test.py run into a spreadsheet and a documentation page."
+    },
+    "src/tools/cut_takes.py": {
+      "name": "Cut takes",
+      "description": "Cut free takes into labelled clips with REAL rest context, from the signal itself."
+    },
+    "src/tools/dataset_summary.py": {
+      "name": "Dataset summary",
+      "description": "What is in `datasets/` right now, measured -- the data a report needs."
+    },
+    "src/tools/gru_versions_eval.py": {
+      "name": "Gru versions eval",
+      "description": "score every GRU version on the SAME held-out recordings, through the live path."
+    },
+    "src/tools/gru_versions_split.py": {
+      "name": "Gru versions split",
+      "description": "ONE held-out split of recordings, and the scratch dataset roots every GRU version is trained on, so that all versions are compared on the SAME unseen recordings."
+    },
+    "src/tools/gru_versions_train.py": {
+      "name": "Gru versions train",
+      "description": "train ONE GRU version on the common split (tools/gru_versions_split.py)."
+    },
+    "src/tools/live_sim_decoders.py": {
+      "name": "Live sim decoders",
+      "description": "Decoder sweep on CACHED probabilities (results/live_sim_cache) - no model passes needed."
+    },
+    "src/tools/live_sim_decoders2.py": {
+      "name": "Live sim decoders2",
+      "description": "A second set of live-stream decoders (HMM variants with tunable staying and rest probabilities) built on the first set."
+    },
+    "src/tools/live_sim_experiments.py": {
+      "name": "Live sim experiments",
+      "description": "latency / phantom experiments for the ROBOT-CONTROL ML path."
+    },
+    "src/tools/live_sim_grid.py": {
+      "name": "Live sim grid",
+      "description": "Grid of (window length, transition training, labelling threshold) x decoders -> results/live_sim_grid.json"
+    },
+    "src/tools/live_sim_parity.py": {
+      "name": "Live sim parity",
+      "description": "Checks that the production sticky decoder gives the same results as the simulation, under two gate settings."
+    },
+    "src/tools/live_sim_prod.py": {
+      "name": "Live sim prod",
+      "description": "Plumbing check: the PRODUCTION predictor (selected zoo models) + StickyDecoder + Gate on a stitched stream."
+    },
+    "src/tools/live_sim.py": {
+      "name": "Live sim",
+      "description": "replay recordings as one continuous armband stream through the REAL live path (LivePredictor + robot_control Gate) and measure what the robot would do."
+    },
+    "src/tools/make_calib_v2_visual.py": {
+      "name": "Make calib v2 visual",
+      "description": "Builds doc/ROBOT_CONTROL_CALIBRATION_V2_VISUAL.html -- calibration V2, step by step, on real signals."
+    },
+    "src/tools/make_exclusion_report.py": {
+      "name": "Make exclusion report",
+      "description": "Figures and tables for doc/EXCLUDING_PEOPLE.md: what rotation augmentation did to the hard person's fold, and what training WITHOUT that person did to everybody else."
+    },
+    "src/tools/make_figure_new_models.py": {
+      "name": "Make figure new models",
+      "description": "One figure for the newer-models experiment (tools/new_models_test.py):"
+    },
+    "src/tools/make_figures_ablation.py": {
+      "name": "Make figures ablation",
+      "description": "Figures for doc/REPORT.md: the ablation study, voting, the zoo, the tests."
+    },
+    "src/tools/make_figures_behaviour.py": {
+      "name": "Make figures behaviour",
+      "description": "Behaviour figures for doc/MODELS_COMPARED.md: how the models fail, not just how often."
+    },
+    "src/tools/make_figures_paper.py": {
+      "name": "Make figures paper",
+      "description": "Figures added for publication.tex (new files; no existing figure is touched)."
+    },
+    "src/tools/make_figures.py": {
+      "name": "Make figures",
+      "description": "Report figures: confusion matrices, the PCA feature space, and the ML vs NN comparison charts."
+    },
+    "src/tools/make_gru_versions_report.py": {
+      "name": "Make gru versions report",
+      "description": "Builds doc/ROBOT_CONTROL_GRU_VERSIONS_REPORT.html (+ doc/ROBOT_CONTROL_GRU_VERSIONS.md)."
+    },
+    "src/tools/make_gru_versions_report.template.html": {
+      "name": "Make gru versions report",
+      "description": "Report page: GRU verzie (bez V, s V, V1–V4W) – férové porovnanie (mimo článku)"
+    },
+    "src/tools/make_gru_versions_visuals.js": {
+      "name": "Make gru versions visuals",
+      "description": "Browser script that draws the animated charts of the GRU versions page from embedded data."
+    },
+    "src/tools/make_gru_versions_visuals.py": {
+      "name": "Make gru versions visuals",
+      "description": "Builds doc/ROBOT_CONTROL_GRU_VERSIONS_REPORT.html (self-contained, inline SVG/CSS/JS, no CDN)."
+    },
+    "src/tools/make_gru_versions_visuals.template.html": {
+      "name": "Make gru versions visuals",
+      "description": "Report page: GRU: čisté, V1, V2, V3, V4, V4W – teoretický prehľad zmien (s animáciami)"
+    },
+    "src/tools/make_icons.py": {
+      "name": "Make icons",
+      "description": "Generate the application icon with QPainter (no other dependencies)."
+    },
+    "src/tools/make_report.py": {
+      "name": "Make report",
+      "description": "Write doc/REPORT.md from results/experiments.json -- every number in it is read from that file, none is typed here."
+    },
+    "src/tools/make_ui_guide.py": {
+      "name": "Make UI guide",
+      "description": "Render every screen of the GUI and annotate it at real widget coordinates."
+    },
+    "src/tools/make_v3_report.py": {
+      "name": "Make v3 report",
+      "description": "Builds doc/ROBOT_CONTROL_V3_REPORT.html (self-contained) from the saved results."
+    },
+    "src/tools/make_v4_report.py": {
+      "name": "Make v4 report",
+      "description": "Builds doc/ROBOT_CONTROL_V4_REPORT.html -- one self-contained page (inline SVG + CSS + JS, no CDN)."
+    },
+    "src/tools/make_v4_report.template.html": {
+      "name": "Make v4 report",
+      "description": "Report page: Robot control V4 – interná dokumentácia (mimo článku)"
+    },
+    "src/tools/new_models_test.py": {
+      "name": "New models tests",
+      "description": "Newer sequence models, tried on THIS project's data under THIS project's protocol."
+    }
+  }
+}

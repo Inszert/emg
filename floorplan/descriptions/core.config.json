@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/emg_app/__init__.py": {
+      "name": "Emg app package",
+      "description": "The Myo EMG dataset tool, as a package."
+    },
+    "src/emg_app/config.py": {
+      "name": "Emg app config",
+      "description": "USER CONFIGURATION: every tunable, the device profile and the optional- dependency probes."
+    }
+  }
+}

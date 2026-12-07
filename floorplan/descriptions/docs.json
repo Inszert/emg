@@ -1,0 +1,20 @@
+{
+  "files": {
+    "doc/ROBOT_CONTROL_CALIBRATION_V2_VISUAL.html": {
+      "name": "Robot control calibration v2 visual",
+      "description": "Report page: Kalibrácia V2 – krok za krokom na skutočných signáloch (mimo článku)"
+    },
+    "doc/ROBOT_CONTROL_GRU_VERSIONS_REPORT.html": {
+      "name": "Robot control gru versions report",
+      "description": "Report page: GRU: čisté, V1, V2, V3, V4, V4W – teoretický prehľad zmien (s animáciami)"
+    },
+    "doc/ROBOT_CONTROL_V3_REPORT.html": {
+      "name": "Robot control v3 report",
+      "description": "Report page: Robot control V3 - report"
+    },
+    "doc/ROBOT_CONTROL_V4_REPORT.html": {
+      "name": "Robot control v4 report",
+      "description": "Report page: Robot control V4 – interná dokumentácia (mimo článku)"
+    }
+  }
+}

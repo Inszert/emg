@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/emg_app/acquisition.py": {
+      "name": "Acquisition",
+      "description": "Myo acquisition: SampleRing, Capture, MyoAcquisition (no Qt)."
+    },
+    "src/emg_app/band_check.py": {
+      "name": "Band check",
+      "description": "Is the armband worn the way the models were trained?"
+    },
+    "src/emg_app/sequence.py": {
+      "name": "Sequence",
+      "description": "The cued recording sequence: build_plan and SequenceController (no Qt)."
+    }
+  }
+}

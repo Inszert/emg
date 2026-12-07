@@ -1,0 +1,52 @@
+{
+  "files": {
+    "src/emg_app/gui/dialogs/__init__.py": {
+      "name": "Dialogs package",
+      "description": "The application's dialogs."
+    },
+    "src/emg_app/gui/dialogs/calibration.py": {
+      "name": "Calibration",
+      "description": "CALIBRATE."
+    },
+    "src/emg_app/gui/dialogs/gesture_setup.py": {
+      "name": "Gesture setup",
+      "description": "The gesture set: what is recorded, what the live classifiers may answer with, and adding new gestures."
+    },
+    "src/emg_app/gui/dialogs/model_spec.py": {
+      "name": "Model spec",
+      "description": "MODEL SPEC (model_spec.json)."
+    },
+    "src/emg_app/gui/dialogs/model_stats.py": {
+      "name": "Model stats",
+      "description": "MODEL STATS."
+    },
+    "src/emg_app/gui/dialogs/model_test.py": {
+      "name": "Dialogs model tests",
+      "description": "TEST MODEL."
+    },
+    "src/emg_app/gui/dialogs/neural_setup.py": {
+      "name": "Neural setup",
+      "description": "NEURAL SETUP (nn_spec.json)."
+    },
+    "src/emg_app/gui/dialogs/neural_stats.py": {
+      "name": "Neural stats",
+      "description": "NN STATS."
+    },
+    "src/emg_app/gui/dialogs/quality.py": {
+      "name": "Quality",
+      "description": "The recording-quality dialog."
+    },
+    "src/emg_app/gui/dialogs/settings_tabs.py": {
+      "name": "Settings tabs",
+      "description": "The tabs of the settings dialog beyond Gestures:"
+    },
+    "src/emg_app/gui/dialogs/settings.py": {
+      "name": "Dialogs settings",
+      "description": "Settings (the gear icon)."
+    },
+    "src/emg_app/gui/dialogs/trim.py": {
+      "name": "Trim",
+      "description": "The trim / cut dialog."
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "files": {
+    "src/live_robot.py": {
+      "name": "Live robot",
+      "description": "Myo armband -> the DEPLOYED neural net -> a moving robot arm."
+    },
+    "src/robot_control/arm3d.py": {
+      "name": "Arm3d",
+      "description": "a 3D view of the Magician (QPainter, no OpenGL needed)."
+    },
+    "src/robot_control/dialogs.py": {
+      "name": "Dialogs",
+      "description": "the CALIBRATE window and the MODELS window."
+    },
+    "src/robot_control/gui.py": {
+      "name": "Gui",
+      "description": "the window: decision + percent, probabilities, history, arm view."
+    },
+    "src/robot_control/run_robot_control.py": {
+      "name": "Run robot control",
+      "description": "start gesture -> robot control."
+    }
+  }
+}

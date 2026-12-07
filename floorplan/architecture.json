@@ -1,0 +1,540 @@
+{
+  "$schema": "floorplan/architecture@1",
+  "audience": "developers",
+  "project": {
+    "name": "Myo EMG gesture project",
+    "summary": "Records labelled 8-channel EMG gestures from a Thalmic Myo armband, trains subject-independent classifiers (forests, SVM, a small GRU net) on them, and uses the live prediction to drive a Dobot Magician robot arm (with a 3D simulation).",
+    "entrypoints": [
+      "src/emg_dataset_tool.py",
+      "src/emg_app/app.py",
+      "src/robot_control/run_robot_control.py",
+      "src/live_robot.py"
+    ]
+  },
+  "ignore": [
+    "src/__pycache__/**",
+    "**/__pycache__/**"
+  ],
+  "nodes": [
+    {
+      "id": "recorder",
+      "label": "Recorder app",
+      "kind": "ui",
+      "summary": "The Qt desktop tool that connects to the armband, runs the recording sequence, and shows live predictions.",
+      "paths": [
+        "src/emg_dataset_tool.py",
+        "src/emg_app/app.py"
+      ]
+    },
+    {
+      "id": "recorder.gui",
+      "parent": "recorder",
+      "label": "Windows and dialogs",
+      "kind": "ui",
+      "summary": "Main window, its feature mixins, and every dialog (calibration, settings, model stats, trim, gestures).",
+      "paths": [
+        "src/emg_app/gui/**"
+      ]
+    },
+    {
+      "id": "recorder.gui.dialogs",
+      "parent": "recorder.gui",
+      "label": "Dialogs",
+      "kind": "ui",
+      "summary": "Calibration, settings tabs, model and net statistics, trim, gesture editor, model spec.",
+      "paths": [
+        "src/emg_app/gui/dialogs/**"
+      ]
+    },
+    {
+      "id": "recorder.gui.window",
+      "parent": "recorder.gui",
+      "label": "Main window features",
+      "kind": "ui",
+      "summary": "The main window split into one mixin per feature: session, labelling, markers, takes, training, prediction, neural net.",
+      "paths": [
+        "src/emg_app/gui/main_window/**"
+      ]
+    },
+    {
+      "id": "core",
+      "label": "Application core",
+      "kind": "library",
+      "summary": "Qt-free logic shared by the app, trainers and tools: config, data layer, signal processing, features, calibration, prediction.",
+      "paths": [
+        "src/emg_app/*.py"
+      ],
+      "exclude": [
+        "src/emg_app/app.py"
+      ]
+    },
+    {
+      "id": "core.acq",
+      "parent": "core",
+      "label": "Acquisition and sessions",
+      "kind": "worker",
+      "summary": "Armband acquisition thread, ring buffer, capture and the cued recording sequence.",
+      "paths": [
+        "src/emg_app/acquisition.py",
+        "src/emg_app/sequence.py",
+        "src/emg_app/band_check.py"
+      ]
+    },
+    {
+      "id": "core.data",
+      "parent": "core",
+      "label": "Dataset and recordings",
+      "kind": "data",
+      "summary": "Recording objects, dataset discovery, markers, quality checks and gesture lists on disk.",
+      "paths": [
+        "src/emg_app/recording.py",
+        "src/emg_app/dataset.py",
+        "src/emg_app/markers.py",
+        "src/emg_app/quality.py",
+        "src/emg_app/gestures.py",
+        "src/emg_app/utils.py"
+      ]
+    },
+    {
+      "id": "core.signal",
+      "parent": "core",
+      "label": "Signal, features and calibration",
+      "kind": "library",
+      "summary": "Filters, feature vectors shared by training and live use, and per-wearer calibration maths.",
+      "paths": [
+        "src/emg_app/signal_processing.py",
+        "src/emg_app/features.py",
+        "src/emg_app/calibration.py",
+        "src/emg_app/calibration_v2.py",
+        "src/emg_app/adaptation.py"
+      ]
+    },
+    {
+      "id": "core.predict",
+      "parent": "core",
+      "label": "Live prediction",
+      "kind": "feature",
+      "summary": "Loads a saved model, predicts live windows, masks switched-off gestures, drives the decision trail.",
+      "paths": [
+        "src/emg_app/prediction.py",
+        "src/emg_app/decision_panel.py",
+        "src/emg_app/class_mask.py",
+        "src/emg_app/vote_view.py",
+        "src/emg_app/model_test.py",
+        "src/emg_app/neural.py"
+      ]
+    },
+    {
+      "id": "core.models",
+      "parent": "core",
+      "label": "Model spec, zoo and jobs",
+      "kind": "feature",
+      "summary": "Model specification, the model zoo, background training jobs, settings and startup prompts.",
+      "paths": [
+        "src/emg_app/model_spec.py",
+        "src/emg_app/zoo.py",
+        "src/emg_app/jobs.py",
+        "src/emg_app/compute.py",
+        "src/emg_app/settings_store.py",
+        "src/emg_app/prompts.py"
+      ]
+    },
+    {
+      "id": "core.config",
+      "parent": "core",
+      "label": "Configuration",
+      "kind": "config",
+      "summary": "The USER CONFIGURATION block: every setting other modules read at call time.",
+      "paths": [
+        "src/emg_app/config.py",
+        "src/emg_app/__init__.py"
+      ]
+    },
+    {
+      "id": "myo",
+      "label": "Myo armband link",
+      "kind": "library",
+      "summary": "The working serial/BLE protocol layer for the Myo through the BLED112 dongle. Not to be replaced.",
+      "paths": [
+        "src/emg_app/myo/**"
+      ]
+    },
+    {
+      "id": "training",
+      "label": "Training",
+      "kind": "script",
+      "summary": "Trainers and cross-validation: the classifier sweep, the neural net, the model zoo, the live NN worker and robot-control trainers.",
+      "paths": [
+        "src/training/**"
+      ]
+    },
+    {
+      "id": "training.ml",
+      "parent": "training",
+      "label": "Classifier trainers",
+      "kind": "script",
+      "summary": "Three-stage classifier sweep with honest subject-held-out validation, plus vote explanation and cross-validation helpers.",
+      "paths": [
+        "src/training/train_model.py",
+        "src/training/ml_cv.py",
+        "src/training/explain_votes.py",
+        "src/training/ablation_stats.py"
+      ]
+    },
+    {
+      "id": "training.nn",
+      "parent": "training",
+      "label": "Neural net",
+      "kind": "script",
+      "summary": "Net architectures, trainer, augmentation, and the live inference worker (the only process that imports torch).",
+      "paths": [
+        "src/training/nn_*.py",
+        "src/training/train_nn.py"
+      ]
+    },
+    {
+      "id": "training.jobs",
+      "parent": "training",
+      "label": "Jobs and zoo",
+      "kind": "script",
+      "summary": "The detached background job runner and the model zoo trainer and roster.",
+      "paths": [
+        "src/training/train_job.py",
+        "src/training/train_zoo.py",
+        "src/training/zoo_roster.py"
+      ]
+    },
+    {
+      "id": "training.robot",
+      "parent": "training",
+      "label": "Robot-control trainers",
+      "kind": "script",
+      "summary": "Training for the robot-control gesture models and their streams.",
+      "paths": [
+        "src/training/train_rob_control.py",
+        "src/training/rob_streams.py"
+      ]
+    },
+    {
+      "id": "robot",
+      "label": "Robot control",
+      "kind": "ui",
+      "summary": "Turns recognised gestures into Dobot Magician moves, with a 3D simulation, recordings and calibration.",
+      "paths": [
+        "src/robot_control/**",
+        "src/live_robot.py"
+      ]
+    },
+    {
+      "id": "robot.gui",
+      "parent": "robot",
+      "label": "Robot window and 3D view",
+      "kind": "ui",
+      "summary": "The control window, dialogs and the painted 3D simulation of the arm and objects.",
+      "paths": [
+        "src/robot_control/gui.py",
+        "src/robot_control/arm3d.py",
+        "src/robot_control/dialogs.py",
+        "src/robot_control/run_robot_control.py",
+        "src/live_robot.py"
+      ]
+    },
+    {
+      "id": "robot.logic",
+      "parent": "robot",
+      "label": "Controller and gesture gate",
+      "kind": "service",
+      "summary": "Gesture decoding, the stability gate, the arm model and limits, smooth mode and recordings.",
+      "paths": [
+        "src/robot_control/controller.py",
+        "src/robot_control/engine.py",
+        "src/robot_control/arm.py",
+        "src/robot_control/recordings.py",
+        "src/robot_control/calibrator.py",
+        "src/robot_control/robot_config.py",
+        "src/robot_control/robot_settings.py",
+        "src/robot_control/__init__.py"
+      ]
+    },
+    {
+      "id": "robot.link",
+      "parent": "robot",
+      "label": "Robot connection",
+      "kind": "worker",
+      "summary": "Talks to the real Dobot through a 32-bit helper process.",
+      "paths": [
+        "src/robot_control/robot_link.py",
+        "src/robot_control/bridge32.py"
+      ]
+    },
+    {
+      "id": "robot.tools",
+      "parent": "robot",
+      "label": "Hardware checks",
+      "kind": "script",
+      "summary": "Scripts for measuring and checking the real robot's limits and corners.",
+      "paths": [
+        "src/robot_control/robot_check.py",
+        "src/robot_control/robot_measure.py",
+        "src/robot_control/robot_record_limits.py",
+        "src/robot_control/robot_corners.py",
+        "src/robot_control/robot_base_test.py"
+      ]
+    },
+    {
+      "id": "tools",
+      "label": "Report and analysis tools",
+      "kind": "script",
+      "summary": "Generators for reports, figures and screenshots, benchmarks, ablations and live-stream simulations.",
+      "paths": [
+        "src/tools/**",
+        "src/results/**/*.sh",
+        "src/results/**/*.html",
+        "push_all.ps1"
+      ]
+    },
+    {
+      "id": "tests",
+      "label": "Tests",
+      "kind": "test",
+      "summary": "Runnable check scripts, most without hardware; a few need the armband.",
+      "paths": [
+        "src/tests/**"
+      ]
+    },
+    {
+      "id": "legacy",
+      "label": "Retired code",
+      "kind": "script",
+      "summary": "The original k-NN demo, the reference monitor and the retired deep trainer, kept for the record.",
+      "paths": [
+        "src/legacy/**"
+      ]
+    },
+    {
+      "id": "docs",
+      "label": "Generated report pages",
+      "kind": "config",
+      "summary": "Standalone HTML reports in doc/.",
+      "paths": [
+        "doc/**"
+      ]
+    },
+    {
+      "id": "numpy",
+      "label": "NumPy",
+      "kind": "external",
+      "packages": [
+        "pypi:numpy",
+        "pypi:scipy"
+      ],
+      "summary": "Array maths used by almost every module."
+    },
+    {
+      "id": "qt",
+      "label": "PySide6 and pyqtgraph",
+      "kind": "external",
+      "packages": [
+        "pypi:PySide6",
+        "pypi:pyqtgraph"
+      ],
+      "summary": "The GUI toolkit and plotting library for the desktop apps."
+    },
+    {
+      "id": "sklearn",
+      "label": "scikit-learn",
+      "kind": "external",
+      "packages": [
+        "pypi:sklearn",
+        "pypi:joblib"
+      ],
+      "summary": "Classifiers, cross-validation and model saving."
+    },
+    {
+      "id": "torch",
+      "label": "PyTorch (CUDA)",
+      "kind": "external",
+      "packages": [
+        "pypi:torch"
+      ],
+      "summary": "Neural-net training and the live inference worker; imported only in subprocesses."
+    },
+    {
+      "id": "dobot",
+      "label": "Dobot DLL",
+      "kind": "external",
+      "packages": [
+        "pypi:DobotDllType"
+      ],
+      "summary": "Vendor library that moves the real Dobot Magician."
+    },
+    {
+      "id": "serial",
+      "label": "Serial port / Myo dongle",
+      "kind": "external",
+      "packages": [
+        "pypi:serial"
+      ],
+      "summary": "Serial port access for the Myo's Bluetooth dongle."
+    }
+  ],
+  "edges": [
+    {
+      "from": "myo",
+      "to": "serial",
+      "kind": "data",
+      "label": "BLED112 on a COM port"
+    },
+    {
+      "from": "robot.link",
+      "to": "dobot",
+      "kind": "call",
+      "label": "32-bit helper process",
+      "description": "bridge32 runs the 32-bit Dobot DLL in its own process; the GUI only sends latest-target-wins poses."
+    },
+    {
+      "from": "recorder.gui.window",
+      "to": "training.jobs",
+      "kind": "call",
+      "label": "starts detached job",
+      "description": "RETRAIN starts train_job.py detached; the GUI and the job talk only through files in models/jobs."
+    },
+    {
+      "from": "core.predict",
+      "to": "training.nn",
+      "kind": "call",
+      "label": "stdin/stdout worker",
+      "description": "NeuralEngine launches nn_serve.py so the recorder itself never imports torch."
+    },
+    {
+      "from": "robot.logic",
+      "to": "core.predict",
+      "kind": "call",
+      "label": "gesture answers",
+      "description": "The robot controller reads live classifier / net answers and turns them into moves."
+    }
+  ],
+  "annotations": [
+    {
+      "path": "src/emg_app/config.py",
+      "note": "Every setting is read as cfg.NAME at call time; never from-import one.",
+      "tags": [
+        "hotspot"
+      ]
+    },
+    {
+      "path": "src/emg_app/myo/myo_raw.py",
+      "note": "Working Myo protocol layer. Call run() with no timeout; only the acquisition thread may touch the port.",
+      "tags": [
+        "hotspot"
+      ]
+    },
+    {
+      "path": "src/training/train_model.py",
+      "note": "Largest file; owns the honest validation protocol shared by the other trainers.",
+      "tags": [
+        "hotspot"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "record",
+      "title": "Record a labelled gesture",
+      "steps": [
+        {
+          "node": "myo",
+          "note": "Armband EMG arrives over the dongle"
+        },
+        {
+          "node": "core.acq",
+          "note": "Acquisition thread fills the ring buffer and captures the take"
+        },
+        {
+          "node": "core.data",
+          "note": "Recording is written once to datasets/ and logged in the manifest"
+        },
+        {
+          "node": "recorder.gui.window",
+          "note": "Session and review screens let the operator accept or redo"
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "title": "Train and use a model",
+      "steps": [
+        {
+          "node": "recorder.gui.window",
+          "note": "RETRAIN starts a detached job"
+        },
+        {
+          "node": "training.jobs",
+          "note": "Job runner chains the classifier and net trainers"
+        },
+        {
+          "node": "training.ml",
+          "note": "Sweep with subject-held-out validation, saves the model"
+        },
+        {
+          "node": "core.predict",
+          "note": "LivePredictor loads it and scores live windows"
+        }
+      ]
+    },
+    {
+      "id": "robot",
+      "title": "Gesture to robot move",
+      "steps": [
+        {
+          "node": "core.predict",
+          "note": "Live answer for the current window"
+        },
+        {
+          "node": "robot.logic",
+          "note": "The gate confirms the gesture, then the arm model moves the target"
+        },
+        {
+          "node": "robot.link",
+          "note": "Pose is sent to the real robot when connected"
+        },
+        {
+          "node": "robot.gui",
+          "note": "The 3D simulation always shows the arm"
+        }
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "node": "myo",
+      "title": "The armband",
+      "note": "Everything starts with 8 EMG channels from a Myo armband over a Bluegiga dongle."
+    },
+    {
+      "node": "core",
+      "title": "The core",
+      "note": "Qt-free logic: recording, features, calibration and live prediction."
+    },
+    {
+      "node": "recorder",
+      "title": "The recorder app",
+      "note": "The Qt tool used to collect gesture data and watch live predictions."
+    },
+    {
+      "node": "training",
+      "title": "Training",
+      "note": "Trainers compare models with the held-out person protocol."
+    },
+    {
+      "node": "robot",
+      "title": "Robot control",
+      "note": "Recognised gestures move a Dobot Magician and its 3D simulation."
+    },
+    {
+      "node": "tests",
+      "title": "Tests",
+      "note": "Check scripts that guard the invariants in CLAUDE.md."
+    }
+  ]
+}

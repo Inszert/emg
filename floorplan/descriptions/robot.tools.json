@@ -1,0 +1,24 @@
+{
+  "files": {
+    "src/robot_control/robot_base_test.py": {
+      "name": "Robot base tests",
+      "description": "turn the base to +-90/120/135 deg at reach 230, z 40 (MOVJ, 20 %), stop at the first alarm."
+    },
+    "src/robot_control/robot_check.py": {
+      "name": "Robot check",
+      "description": "step-by-step check of the REAL Dobot Magician, before any gesture control."
+    },
+    "src/robot_control/robot_corners.py": {
+      "name": "Robot corners",
+      "description": "visit the corners of the app's LIMITS on the real Dobot (via the centre, 10 % speed), stop at the first alarm or miss."
+    },
+    "src/robot_control/robot_measure.py": {
+      "name": "Robot measure",
+      "description": "move the real Dobot to a few safe points and record pose (x,y,z,r) next to the joint angles, to calibrate the drawn arm (arm.py)."
+    },
+    "src/robot_control/robot_record_limits.py": {
+      "name": "Robot record limits",
+      "description": "READ-ONLY."
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "files": {
+    "src/training/ablation_stats.py": {
+      "name": "Ablation stats",
+      "description": "How the ablation study decides that something helped."
+    },
+    "src/training/explain_votes.py": {
+      "name": "Explain votes",
+      "description": "================================================================================ BUILD THE DECISION PANEL FOR THE MODEL THAT IS ALREADY SAVED =========================================================="
+    },
+    "src/training/ml_cv.py": {
+      "name": "Ml cv",
+      "description": "Windows, features and leave-one-person-out probabilities for the ML models."
+    },
+    "src/training/train_model.py": {
+      "name": "Train model",
+      "description": "================================================================================ TRAIN A GESTURE MODEL ================================================================================"
+    }
+  }
+}

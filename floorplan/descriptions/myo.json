@@ -1,0 +1,20 @@
+{
+  "files": {
+    "src/emg_app/myo/__init__.py": {
+      "name": "Myo package",
+      "description": "The Myo BLE driver (myo_raw.py, from the original myo-raw project)."
+    },
+    "src/emg_app/myo/common.py": {
+      "name": "Common",
+      "description": "Pack/unpack helpers for the Myo's binary protocol; untouched from the original."
+    },
+    "src/emg_app/myo/myo_raw.py": {
+      "name": "Myo raw",
+      "description": "The working Myo protocol layer: BLE packet framing, connection, EMG streaming and vibration over the dongle."
+    },
+    "src/emg_app/myo/port_guard.py": {
+      "name": "Port guard",
+      "description": "Clear a dongle COM port that another of THIS PROJECT's processes is holding."
+    }
+  }
+}

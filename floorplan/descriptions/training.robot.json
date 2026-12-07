@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/training/rob_streams.py": {
+      "name": "Rob streams",
+      "description": "training windows that INCLUDE the rest->gesture->rest transitions."
+    },
+    "src/training/train_rob_control.py": {
+      "name": "Train rob control",
+      "description": "ROB_CONTROL_V2 -- the models that drive the robot, trained on EVERYTHING."
+    }
+  }
+}

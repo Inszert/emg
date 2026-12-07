@@ -1,0 +1,28 @@
+{
+  "files": {
+    "src/emg_app/compute.py": {
+      "name": "Compute",
+      "description": "The GPU/CPU probe: runs torch in a subprocess, never here."
+    },
+    "src/emg_app/jobs.py": {
+      "name": "Jobs",
+      "description": "Background training jobs (CLAUDE.md 8m): start, status, cancel, log tail."
+    },
+    "src/emg_app/model_spec.py": {
+      "name": "Model spec",
+      "description": "The model specification schema and validation (sklearn-free), plus estimator descriptions."
+    },
+    "src/emg_app/prompts.py": {
+      "name": "Prompts",
+      "description": "The decisions behind the two questions the application asks -- Qt-free, so they can be tested without a window."
+    },
+    "src/emg_app/settings_store.py": {
+      "name": "Settings store",
+      "description": "Persistent application settings (Qt-free)."
+    },
+    "src/emg_app/zoo.py": {
+      "name": "Zoo",
+      "description": "The model zoo: every trained classifier as a selectable entry (Qt-free, torch-free)."
+    }
+  }
+}

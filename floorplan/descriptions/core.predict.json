@@ -1,0 +1,28 @@
+{
+  "files": {
+    "src/emg_app/class_mask.py": {
+      "name": "Class mask",
+      "description": "Switching a gesture off in the live classifiers, without retraining."
+    },
+    "src/emg_app/decision_panel.py": {
+      "name": "Decision panel",
+      "description": "The DECISION TRAIL panel model (CLAUDE.md 8e): loads gesture_panel.joblib and runs its members."
+    },
+    "src/emg_app/model_test.py": {
+      "name": "Emg app model tests",
+      "description": "TEST MODEL scoring: confusion_metrics, ModelTestSession and the per-person results log (no Qt)."
+    },
+    "src/emg_app/neural.py": {
+      "name": "Neural",
+      "description": "The neural-net engine: spec, sidecar and the line protocol to nn_serve.py."
+    },
+    "src/emg_app/prediction.py": {
+      "name": "Prediction",
+      "description": "LivePredictor: the deployed classifier on the live stream."
+    },
+    "src/emg_app/vote_view.py": {
+      "name": "Vote view",
+      "description": "How a soft vote voted (Qt-free, torch-free)."
+    }
+  }
+}

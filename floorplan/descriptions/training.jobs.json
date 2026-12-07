@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/training/train_job.py": {
+      "name": "Train job",
+      "description": "run one or more trainers in the background, independent of the GUI, so that closing the window does not stop a training run."
+    },
+    "src/training/train_zoo.py": {
+      "name": "Train zoo",
+      "description": "Train the model zoo: every classifier of the roster, measured and saved so that it can be selected, ranked and voted in the application (emg_app/zoo.py)."
+    },
+    "src/training/zoo_roster.py": {
+      "name": "Zoo roster",
+      "description": "Which models the zoo holds, and what each one is."
+    }
+  }
+}

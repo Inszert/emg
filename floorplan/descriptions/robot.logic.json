@@ -1,0 +1,36 @@
+{
+  "files": {
+    "src/robot_control/__init__.py": {
+      "name": "Robot control package",
+      "description": "Marks robot_control as a package; contains no code."
+    },
+    "src/robot_control/arm.py": {
+      "name": "Arm",
+      "description": "the arm's target pose, its limits, and a simple animated \"shown\" pose."
+    },
+    "src/robot_control/calibrator.py": {
+      "name": "Calibrator",
+      "description": "guided per-wearer calibration, the recorder's way, in two versions."
+    },
+    "src/robot_control/controller.py": {
+      "name": "Controller",
+      "description": "glues source, classifier, gate, arm and robot link together."
+    },
+    "src/robot_control/engine.py": {
+      "name": "Engine",
+      "description": "signal source, classifier wrappers, gesture gate."
+    },
+    "src/robot_control/recordings.py": {
+      "name": "Recordings",
+      "description": "saved command sequences (\"recordings\")."
+    },
+    "src/robot_control/robot_config.py": {
+      "name": "Robot config",
+      "description": "THE ONE FILE YOU EDIT for gesture -> robot control."
+    },
+    "src/robot_control/robot_settings.py": {
+      "name": "Robot settings",
+      "description": "the settings the SETTINGS window edits, kept in robot_control/robot_settings.json (only values that differ from robot_config.py)."
+    }
+  }
+}

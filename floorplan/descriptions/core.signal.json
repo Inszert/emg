@@ -1,0 +1,24 @@
+{
+  "files": {
+    "src/emg_app/adaptation.py": {
+      "name": "Adaptation",
+      "description": "Adaptation to the person -- Qt-free, torch-free, numpy only."
+    },
+    "src/emg_app/calibration_v2.py": {
+      "name": "Calibration v2",
+      "description": "Calibration V2 -- \"supervised\" per-wearer calibration."
+    },
+    "src/emg_app/calibration.py": {
+      "name": "Calibration",
+      "description": "Per-wearer calibration (CLAUDE.md 8k): the maths, the quality gates, storage under datasets/<person>/, and the tables the trainers apply."
+    },
+    "src/emg_app/features.py": {
+      "name": "Features",
+      "description": "Features and windowing: the feature families, model_feature_vector (the one contract shared by training and LivePredictor), nn_input_block, resampling, augmentation."
+    },
+    "src/emg_app/signal_processing.py": {
+      "name": "Signal processing",
+      "description": "Signal processing: moving RMS, envelope, band-pass, normalisation, activity detection."
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "files": {
+    "src/training/nn_arch.py": {
+      "name": "Nn arch",
+      "description": "================================================================================ NEURAL NETWORK ARCHITECTURES -- the only place a layer is defined ====================================================="
+    },
+    "src/training/nn_augment.py": {
+      "name": "Nn augment",
+      "description": "Training-time augmentation for the neural nets."
+    },
+    "src/training/nn_calib_worker.py": {
+      "name": "Nn calib worker",
+      "description": "the neural net(s) as an objective for calibration V2."
+    },
+    "src/training/nn_checkpoint.py": {
+      "name": "Nn checkpoint",
+      "description": "The neural-net checkpoint format, in ONE place (torch is imported lazily)."
+    },
+    "src/training/nn_cv.py": {
+      "name": "Nn cv",
+      "description": "Leave-one-person-out cross-validation for the neural nets, with the ablation switches: augmentation (`nn_augment`), adaptation to the person (`emg_app.adaptation`) and robustness probes."
+    },
+    "src/training/nn_ml_comb_test.py": {
+      "name": "Nn ml comb tests",
+      "description": "the long search for the best ML soft-vote and the best neural net, with a plain live progress view."
+    },
+    "src/training/nn_serve.py": {
+      "name": "Nn serve",
+      "description": "================================================================================ NEURAL NETWORK INFERENCE WORKER -- the only process that imports torch ================================================"
+    },
+    "src/training/train_nn.py": {
+      "name": "Train nn",
+      "description": "================================================================================ NEURAL NETWORK TRAINER (CUDA) -- the SECOND, SEPARATE opinion ========================================================="
+    }
+  }
+}

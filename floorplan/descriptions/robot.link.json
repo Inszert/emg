@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/robot_control/bridge32.py": {
+      "name": "Bridge32",
+      "description": "the small robot-side process for the REAL Dobot Magician."
+    },
+    "src/robot_control/robot_link.py": {
+      "name": "Robot link",
+      "description": "the 64-bit program's side of the link to the real robot."
+    }
+  }
+}

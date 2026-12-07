@@ -1,0 +1,136 @@
+{
+  "files": {
+    "src/tests/test_app_settings.py": {
+      "name": "App settings tests",
+      "description": "The settings tabs (Models, Training, General), the two questions, and \"turning a feature off restores the original behaviour\" -- on the real window, offscreen."
+    },
+    "src/tests/test_band_check.py": {
+      "name": "Band check tests",
+      "description": "Band-orientation check (emg_app/band_check.py): a sweep worn the way the data was recorded passes; the same sweep with the ring mirrored/rotated is called out; too few gestures is \"unknown\", never an "
+    },
+    "src/tests/test_calibration_v2.py": {
+      "name": "Calibration v2 tests",
+      "description": "Calibration V2: batch features == the production feature path; fit() behaves."
+    },
+    "src/tests/test_calibration.py": {
+      "name": "Calibration tests",
+      "description": "Checks for per-wearer calibration (CLAUDE.md section 8k)."
+    },
+    "src/tests/test_calibrator_v2.py": {
+      "name": "Calibrator v2 tests",
+      "description": "robot_control Calibrator V2, end to end on a fake armband (recordings played back)."
+    },
+    "src/tests/test_class_mask.py": {
+      "name": "Class mask tests",
+      "description": "Switching a gesture off in the classifiers -- without retraining."
+    },
+    "src/tests/test_custom_gesture.py": {
+      "name": "Custom gesture tests",
+      "description": "Adding a gesture in the GUI: does it reach everything, and does it NOT retrain?"
+    },
+    "src/tests/test_datalayer.py": {
+      "name": "Datalayer tests",
+      "description": "Headless check of the data layer: no armband, no GUI."
+    },
+    "src/tests/test_decoder.py": {
+      "name": "Decoder tests",
+      "description": "StickyDecoder (robot_control/engine.py): the properties the live robot relies on."
+    },
+    "src/tests/test_defaults.py": {
+      "name": "Defaults tests",
+      "description": "The shipped defaults are the measured ones."
+    },
+    "src/tests/test_device.py": {
+      "name": "Device tests",
+      "description": "The device profile, the label set, and the recording plan."
+    },
+    "src/tests/test_filters.py": {
+      "name": "Filters tests",
+      "description": "Checks for the band-pass filter and the FEATURE SPACE view."
+    },
+    "src/tests/test_free_take.py": {
+      "name": "Free take tests",
+      "description": "FREE TAKE: record one long stretch now, cut labelled clips out of it later."
+    },
+    "src/tests/test_gui.py": {
+      "name": "Gui tests",
+      "description": "Offscreen GUI test: builds the real MainWindow, feeds it synthetic EMG through the real acquisition sample path, runs a compressed automatic session, and exercises trim / graph export / delete / clear"
+    },
+    "src/tests/test_icon.py": {
+      "name": "Icon tests",
+      "description": "The application icon: loads, never raises, falls back to an empty icon."
+    },
+    "src/tests/test_jobs.py": {
+      "name": "Jobs tests",
+      "description": "Checks for background training jobs and the live TEST MODEL score."
+    },
+    "src/tests/test_label_on_graph.py": {
+      "name": "Label on graph tests",
+      "description": "Offscreen test of LABEL ON GRAPH (free recording)."
+    },
+    "src/tests/test_live_gui.py": {
+      "name": "Live gui tests",
+      "description": "Full application against the real armband: a short real automatic session."
+    },
+    "src/tests/test_live_review.py": {
+      "name": "Live review tests",
+      "description": "The review step against the REAL armband."
+    },
+    "src/tests/test_live_stability.py": {
+      "name": "Live stability tests",
+      "description": "LINK STABILITY test against the real armband."
+    },
+    "src/tests/test_live.py": {
+      "name": "Live tests",
+      "description": "LIVE hardware test against the real Myo armband on COM3."
+    },
+    "src/tests/test_markers.py": {
+      "name": "Markers tests",
+      "description": "MARKERS & NOTES: timestamped annotations on the live stream, cutting at a marker, and annotating a recording that is already on disk."
+    },
+    "src/tests/test_model_spec.py": {
+      "name": "Model spec tests",
+      "description": "MODEL SPECIFICATION: which classifiers the sweep trains, their hyperparameters, how they vote, and AUTO mode."
+    },
+    "src/tests/test_nn.py": {
+      "name": "Nn tests",
+      "description": "The neural network: the SEPARATION rule first, then the machinery."
+    },
+    "src/tests/test_no_torch.py": {
+      "name": "No torch tests",
+      "description": "The deployment guarantee: the live classifier needs neither PyTorch nor CUDA."
+    },
+    "src/tests/test_port_guard.py": {
+      "name": "Port guard tests",
+      "description": "The blocked-port recovery, without hardware."
+    },
+    "src/tests/test_predict.py": {
+      "name": "Predict tests",
+      "description": "Offscreen test of the live classifier UI."
+    },
+    "src/tests/test_review.py": {
+      "name": "Review tests",
+      "description": "Offscreen test of the operator-paced review step:"
+    },
+    "src/tests/test_sweep_cost.py": {
+      "name": "Sweep cost tests",
+      "description": "The sweep's cost controls: window dedup, the screen, and the shortlist."
+    },
+    "src/tests/test_torch.py": {
+      "name": "Torch tests",
+      "description": "Test of the CUDA deep-model trainer (`train_torch.py`)."
+    },
+    "src/tests/test_trail.py": {
+      "name": "Trail tests",
+      "description": "The DECISION TRAIL: every candidate's vote, the fusion, and the honesty rules."
+    },
+    "src/tests/test_vote_view.py": {
+      "name": "Vote view tests",
+      "description": "A selected soft vote must be DESCRIBED as what it is -- on the stats screens and under the probability bars -- instead of the deployed model's numbers or \"?\"."
+    },
+    "src/tests/test_zoo.py": {
+      "name": "Zoo tests",
+      "description": "The model zoo, soft voting, adaptation to the person, and the settings store."
+    }
+  }
+}

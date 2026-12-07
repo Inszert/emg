@@ -1,0 +1,28 @@
+{
+  "files": {
+    "src/emg_app/dataset.py": {
+      "name": "Dataset",
+      "description": "Dataset discovery, loading, windowing, person folds, fingerprint and model provenance."
+    },
+    "src/emg_app/gestures.py": {
+      "name": "Gestures",
+      "description": "The gesture set, as the operator edits it: saved, restored, and compared against what the models know."
+    },
+    "src/emg_app/markers.py": {
+      "name": "Markers",
+      "description": "Markers and notes sidecars."
+    },
+    "src/emg_app/quality.py": {
+      "name": "Quality",
+      "description": "Recording quality checks."
+    },
+    "src/emg_app/recording.py": {
+      "name": "Recording",
+      "description": "Recording, the writers (csv/npz/parquet/meta), DatasetWriter and the single- file loaders."
+    },
+    "src/emg_app/utils.py": {
+      "name": "Emg app utils",
+      "description": "Small helpers: paths, slugs, unique_path, time formatting."
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "files": {
+    "src/emg_app/gui/main_window/__init__.py": {
+      "name": "Main window package",
+      "description": "The main window, split by feature."
+    },
+    "src/emg_app/gui/main_window/labeling.py": {
+      "name": "Labeling",
+      "description": "LABEL ON GRAPH: select a span of the live graph and save it as a labelled recording."
+    },
+    "src/emg_app/gui/main_window/markers.py": {
+      "name": "Markers",
+      "description": "Markers and notes on the live graph, and CUT SINCE LAST MARKER."
+    },
+    "src/emg_app/gui/main_window/neural.py": {
+      "name": "Neural",
+      "description": "The NEURAL NETWORK panel: the separate second opinion (CLAUDE.md 8L)."
+    },
+    "src/emg_app/gui/main_window/prediction.py": {
+      "name": "Prediction",
+      "description": "LIVE CLASSIFIER: the deployed model, MODEL STATS, TEST MODEL, calibration status and the GPU/CPU badge."
+    },
+    "src/emg_app/gui/main_window/prompts.py": {
+      "name": "Prompts",
+      "description": "The two questions the application asks, and the adaptation statistics."
+    },
+    "src/emg_app/gui/main_window/recordings.py": {
+      "name": "Recordings",
+      "description": "The RECORDINGS table and what acts on saved files: trim, open, delete, quarantine, export, gesture counts."
+    },
+    "src/emg_app/gui/main_window/session.py": {
+      "name": "Session",
+      "description": "The subject / plan panels and the cued recording session: start, pause, review (ACCEPT / REDO) and capture handling."
+    },
+    "src/emg_app/gui/main_window/settings.py": {
+      "name": "Main window settings",
+      "description": "The settings dialog (the gear icon in the header)."
+    },
+    "src/emg_app/gui/main_window/takes.py": {
+      "name": "Takes",
+      "description": "Free takes: record one long take, cut clips from it later."
+    },
+    "src/emg_app/gui/main_window/training.py": {
+      "name": "Training",
+      "description": "RETRAIN, RETRAIN ML + NEURAL NET, the training panel and the background jobs it watches (CLAUDE.md 8m)."
+    },
+    "src/emg_app/gui/main_window/window.py": {
+      "name": "Window",
+      "description": "MainWindow: the window itself -- layout, timers, the control state machine, connection status and closing."
+    }
+  }
+}
