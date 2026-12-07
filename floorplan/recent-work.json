@@ -1,14 +1,53 @@
 {
-  "updatedAt": "2026-12-07T12:00:00Z",
+  "updatedAt": "2026-12-07T15:00:00Z",
   "tasks": [
+    {
+      "title": "Any COM port, smooth on real robot",
+      "request": "Find the robot and armband on whatever COM port they use, and make smooth mode work on the real robot",
+      "summary": "The Dobot is searched for on every available port instead of a fixed COM21, and a stale armband port falls back to automatic search. In smooth mode the real robot now stops where it is when the gesture ends. Tested against a simulated helper only, not on hardware.",
+      "items": [
+        {
+          "ref": "src/robot_control/bridge32.py",
+          "change": "changed",
+          "note": "Tries the configured port, then the SDK's automatic search, then every port it reports, and lists why each failed."
+        },
+        {
+          "ref": "src/emg_app/acquisition.py",
+          "change": "changed",
+          "note": "Drops a configured armband port that no longer exists so the dongle is found by its USB id."
+        },
+        {
+          "ref": "src/robot_control/controller.py",
+          "change": "changed",
+          "note": "On releasing a smooth gesture it stops the real robot and takes its real pose as the target instead of letting it run on."
+        },
+        {
+          "ref": "src/robot_control/robot_config.py",
+          "change": "changed",
+          "note": "The robot port setting is now empty (automatic) instead of a fixed COM21."
+        }
+      ]
+    },
     {
       "title": "Robot simulation and recordings",
       "request": "Make the simulated robot look real, add objects, suction pick-up, recordings and playback on the real robot",
       "summary": "The simulation now draws a Dobot-style arm with a background and movable objects the tool can pick up and stack. Command sequences can be recorded and replayed, also on the real robot.",
       "items": [
-        { "ref": "src/robot_control/arm3d.py", "change": "changed", "note": "Redrawn like the real Magician, with objects that can be toggled, dragged, picked up by suction or gripper and stacked." },
-        { "ref": "src/robot_control/recordings.py", "change": "new", "note": "Stores recorded command sequences by name and never overwrites an existing one." },
-        { "ref": "src/robot_control/controller.py", "change": "changed", "note": "Records and plays back sequences, and homes the simulated arm when no robot is connected." }
+        {
+          "ref": "src/robot_control/arm3d.py",
+          "change": "changed",
+          "note": "Redrawn like the real Magician, with objects that can be toggled, dragged, picked up by suction or gripper and stacked."
+        },
+        {
+          "ref": "src/robot_control/recordings.py",
+          "change": "new",
+          "note": "Stores recorded command sequences by name and never overwrites an existing one."
+        },
+        {
+          "ref": "src/robot_control/controller.py",
+          "change": "changed",
+          "note": "Records and plays back sequences, and homes the simulated arm when no robot is connected."
+        }
       ]
     },
     {
@@ -16,8 +55,16 @@
       "request": "Smooth movement while a gesture is held; fix the full-screen window with no visible close or CLEAR HISTORY button",
       "summary": "A SMOOTH switch moves the arm continuously while a gesture or TEST button is held. The top buttons now sit in two rows with an EXIT button so nothing runs off a smaller screen.",
       "items": [
-        { "ref": "src/robot_control/arm.py", "change": "changed", "note": "Adds continuous nudging with limits and a measure of how far the target leads the real arm." },
-        { "ref": "src/robot_control/gui.py", "change": "changed", "note": "Two button rows, an EXIT button and a narrower scene row so the window fits a 1536 px screen." }
+        {
+          "ref": "src/robot_control/arm.py",
+          "change": "changed",
+          "note": "Adds continuous nudging with limits and a measure of how far the target leads the real arm."
+        },
+        {
+          "ref": "src/robot_control/gui.py",
+          "change": "changed",
+          "note": "Two button rows, an EXIT button and a narrower scene row so the window fits a 1536 px screen."
+        }
       ]
     }
   ]
