@@ -351,6 +351,7 @@ class NeuralEngine:
         self.calibration_mode = "off"
         self.calibration: Optional[dict] = None
         self.calibration_note = ""
+        self.needs_calibration = False
         self.last: Optional[NeuralPrediction] = None
         self.last_window: Optional[np.ndarray] = None
 
@@ -531,6 +532,7 @@ class NeuralEngine:
         """
         self.calibration = None
         self.calibration_note = ""
+        self.needs_calibration = False      # True: refused ONLY because the wearer must calibrate
         if mode is None:
             sidecar = load_nn_stats(self.active_model_path) or {}
             block = sidecar.get("calibration")
@@ -546,6 +548,7 @@ class NeuralEngine:
 
         record = load_calibration(cfg.DATA_FOLDER, cfg.PERSON_ID)
         if record is None:
+            self.needs_calibration = True
             self.status = (
                 f"this net was trained on {mode!r} per-wearer calibration, "
                 f"and {cfg.PERSON_ID} has none. Press CALIBRATE, or retrain the "
@@ -555,6 +558,7 @@ class NeuralEngine:
         resolved = resolve_calibration(record, mode,
                                        template_labels=labels or None)
         if resolved is None:
+            self.needs_calibration = True
             _ok, problems = validate_calibration(record)
             self.status = (
                 f"{cfg.PERSON_ID}'s calibration cannot be applied in {mode!r} "
@@ -563,6 +567,7 @@ class NeuralEngine:
         if labels and "templates" not in resolved:
             #  The V3 net reads the wearer's per-gesture templates. Without them it would have
             #  to be fed someone else's or none -- refuse, like the ML path does.
+            self.needs_calibration = True
             self.status = (
                 f"this net needs a V3 calibration (per-gesture templates for "
                 f"{', '.join(labels)}) for {cfg.PERSON_ID}; press CALIBRATE and choose V3, "

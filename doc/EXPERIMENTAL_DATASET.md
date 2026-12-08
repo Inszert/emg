@@ -1,6 +1,6 @@
 # Experimental dataset (1M samples) and experiment framework
 
-Generated 2026-12-07 outside the repo (`C:\Users\danieMG_experimental\`), 1 000 369 samples (369 real clips + 1 000 000 variants), ~2.6 GB, NOT in git. This repo holds the generator (`src/tools/experimental_dataset/`: `scripts/generate.py`, `augment_lib.py`, `configs/`) and the experiment framework (`src/tools/experimental_dataset/package_templates/experiments/`). Rebuild: `python scripts/build_sources.py` then `python scripts/generate.py`, `python scripts/make_package.py`. The package carries its own `CLAUDE.md` and `prompt.txt` for the big computer. Everything below is the training plan shipped with the package.
+Generated 2026-12-07 outside the repo (on the author's disk, folder `EMG_experimental`), 1 000 369 samples (369 real clips + 1 000 000 variants), ~2.6 GB, NOT in git. This repo holds the generator (`src/tools/experimental_dataset/`: `scripts/generate.py`, `augment_lib.py`, `configs/`) and the experiment framework (`src/tools/experimental_dataset/package_templates/experiments/`). Rebuild: `python scripts/build_sources.py` then `python scripts/generate.py`, `python scripts/make_package.py`. The package carries its own `CLAUDE.md` and `prompt.txt` for the big computer. Everything below is the training plan shipped with the package.
 
 # Training plan for the experimental dataset (instructions for the big computer)
 

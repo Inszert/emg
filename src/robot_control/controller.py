@@ -365,6 +365,8 @@ class Controller:
             self.model_text = msg
             if not ok:
                 self.error, self.status = msg, "error"
+                if getattr(new, "needs_calibration", False):
+                    self.error, self.status = "", "calibrate first"
         threading.Thread(target=work, daemon=True).start()
 
     # -- life cycle ------------------------------------------------------
@@ -372,9 +374,12 @@ class Controller:
         ok, msg = self.classifier.start()
         self.model_text = msg
         if not ok:
-            self.error = msg
-            self.status = "error"
-            return False
+            if getattr(self.classifier, "needs_calibration", False):
+                self.status = "calibrate first"         # armband still connects; CALIBRATE works
+            else:
+                self.error = msg
+                self.status = "error"
+                return False
         self.source.start()
         if self.use_robot:
             self._link_thread = threading.Thread(target=self.link.connect,
@@ -502,7 +507,8 @@ class Controller:
 
     @property
     def can_calibrate(self):
-        return self.rc.SOURCE == "myo" and self.ready and self.source.connected
+        return (self.rc.SOURCE == "myo" and self.source.connected
+                and (self.ready or bool(getattr(self.classifier, "needs_calibration", False))))
 
     def toggle_calibration(self):
         c = self.calib

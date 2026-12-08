@@ -7,6 +7,7 @@
   "[\"SMOOTH_SPEED\", \"base_deg_s\"]": 25.0,
   "[\"SMOOTH_SPEED\", \"mm_s\"]": 35.0,
   "[\"SMOOTH_MAX_LEAD_MM\", null]": 30.0,
+  "[\"SMOOTH_GAP_S\", null]": 0.4,
   "[\"LIMITS\", [\"base_deg\", 0]]": -120.0,
   "[\"LIMITS\", [\"base_deg\", 1]]": 120.0,
   "[\"LIMITS\", [\"reach_mm\", 0]]": 170.0,
@@ -32,5 +33,6 @@
   "DOWN|z_mm": -20.0,
   "FIST|reach_mm": 20.0,
   "THUMB_UP|reach_mm": -20.0
- }
+ },
+ "calib_v3": true
 }

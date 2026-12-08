@@ -364,6 +364,13 @@ class NNClassifier:
         self.error = ""
         self._t_end = 0.0
 
+    @property
+    def needs_calibration(self):
+        """The net waits for the wearer's calibration (e.g. V3 templates): the armband and the
+        CALIBRATE window must still work, and the net starts after SAVE."""
+        e = self.engine
+        return bool(getattr(e, "needs_calibration", False)) and not e.running
+
     def start(self):
         e = self.engine
         if not e.start():
@@ -391,6 +398,11 @@ class NNClassifier:
 
     def reload_calibration(self):
         e = self.engine
+        if e.needs_calibration and not e.running:
+            e.state = "idle"        # it was waiting for this calibration: start the worker now
+            if e.start():
+                self._t_end = time.perf_counter() + float(self.cfg.NN_START_TIMEOUT_S)
+            return
         e.reload_calibration()      # also hands a V3-input net its new templates
         e.reset()
 

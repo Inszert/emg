@@ -1,0 +1,94 @@
+{
+ "id": "ROB_CONTROL_V6V3IN",
+ "family": "nn",
+ "name": "ROB_CONTROL_V6V3IN gru",
+ "kind": "gru_v3",
+ "description": "ROB_CONTROL_V6V3IN: CALIBRATION V3 net. A GRU whose input also carries the wearer's V3 templates (relations between channels per time step, and the window's distances to the wearer's own gesture templates), fused after the recurrent part. It REFUSES to run for a wearer whose calibration.json has no V3 templates for all its gestures (CALIBRATE, version V3). Recipe of ROB_CONTROL_V4W2: 0.7 s windows, all data incl. WAVE_RIGHT, transitions, stitched streams, 12 real sweeps with their own derived templates, gain + arm-swing artefact augmentation. Trained on Dano, Betka, Bruno, Miso; not cross-validated across people. Not yet tested live.",
+ "file": "model.pt",
+ "sidecar": "model.json",
+ "params": 5881,
+ "size_bytes": 30277,
+ "scores": {
+  "window_acc": null,
+  "window_acc_std": null,
+  "macro_f1": null,
+  "vote_acc": null,
+  "per_person": {},
+  "seeds": 1,
+  "seed_std": null,
+  "protocol": "NOT cross-validated across people: fitted once on all windows of Dano, Betka, Bruno, Miso. POINT and FINGERS_IN_HLAFWAY exist for Dano only.",
+  "n_people": 4,
+  "cross_validated": false,
+  "recording_grouped_cv": null
+ },
+ "latency_ms": 0.7839499739930034,
+ "latency_note": "model forward only, batch of 1 (the V3 features add ~1 ms on the CPU)",
+ "setup": {
+  "window_s": 0.7,
+  "overlap": 0.75
+ },
+ "trained_with": {
+  "augment": [
+   "gain",
+   "artifact"
+  ],
+  "adapt": false,
+  "calibration": "affine",
+  "input": "v3_templates"
+ },
+ "compat": {
+  "labels": [
+   "DOWN",
+   "FIST",
+   "OPEN",
+   "REST",
+   "THUMB_UP",
+   "UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ],
+  "window_s": 0.7,
+  "win_samples": 42,
+  "n_channels": 8,
+  "calibration_mode": "affine",
+  "input": "v3_templates",
+  "template_labels": [
+   "DOWN",
+   "FIST",
+   "OPEN",
+   "REST",
+   "THUMB_UP",
+   "UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ]
+ },
+ "n_windows": 159752,
+ "created_iso": "2026-12-08T00:18:02.111",
+ "rob_control": "V6V3IN",
+ "trained_on_persons": [
+  "Dano",
+  "Betka",
+  "Bruno",
+  "Miso"
+ ],
+ "data_digest": "57f1590cc33a5012",
+ "calibration_v3": {
+  "feature_set": "nn input 'v3_templates' (window ++ per-step channel log-ratio ++ cosine / CLR distance / log level ratio to each gesture template)",
+  "template_labels": [
+   "DOWN",
+   "FIST",
+   "OPEN",
+   "REST",
+   "THUMB_UP",
+   "UP",
+   "WAVE_LEFT",
+   "WAVE_RIGHT"
+  ],
+  "augment": [
+   "gain",
+   "artifact"
+  ],
+  "needs_v3_record": true
+ }
+}

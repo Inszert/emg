@@ -144,6 +144,8 @@ class CalibDialog(QDialog):
         """Show / hide the V3 choice. Hiding it while chosen falls back to V2."""
         c = self.ctl.calib
         c.set_v3_enabled(on)
+        if on and not c.takes:
+            c.configure(version=3)          # switching V3 on = you want to calibrate with it
         self.ver.blockSignals(True)
         i3 = self.ver.findData(3)
         if on and i3 < 0:

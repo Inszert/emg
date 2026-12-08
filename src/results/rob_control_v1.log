@@ -169,3 +169,32 @@
 16:39:58 NN windows 159756, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
 17:21:43 [ROB_CONTROL_V5CALIBV3] saved (41m49s)
 17:21:43 done
+22:18:03 ROB_CONTROL_V5CALIBV3: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+22:18:04 V3 templates for 4 wearer(s), labels DOWN, FIST, OPEN, REST, THUMB_UP, UP, WAVE_LEFT, WAVE_RIGHT; filled: {'Betka': ['DOWN', 'THUMB_UP', 'UP'], 'Bruno': ['DOWN', 'UP'], 'Dano': [], 'Miso': ['DOWN', 'UP']}
+22:18:04 stream windows: 17952 {'DOWN': 1326, 'FIST': 1416, 'OPEN': 1759, 'REST': 7608, 'THUMB_UP': 1333, 'UP': 1216, 'WAVE_LEFT': 1328, 'WAVE_RIGHT': 1966}
+22:18:32 50 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T12:56, 11-09T13:39, 11-11T15:48, 11-25T20:58, 11-25T21:26, 12-03T23:09, 12-04T00:30, 12-04T01:13, 12-04T16:30, 12-07T22:03
+22:18:32 held out (never trained on): -
+22:22:01 ML windows 159744, labels {'DOWN': 17238, 'FIST': 9552, 'OPEN': 12247, 'REST': 72384, 'THUMB_UP': 10105, 'UP': 15808, 'WAVE_LEFT': 6464, 'WAVE_RIGHT': 15946}, recordings 326, calibration affine
+22:22:01 who recorded what: {'DOWN': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'UP': ['Dano'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+22:22:01 [ROB_CONTROL_V5CALIBV3-ml] fitting ...
+22:27:38 ROB_CONTROL_V5CALIBV3: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+22:27:39 V3 templates for 4 wearer(s), labels DOWN, FIST, OPEN, REST, THUMB_UP, UP, WAVE_LEFT, WAVE_RIGHT; filled: {'Betka': ['DOWN', 'THUMB_UP', 'UP'], 'Bruno': ['DOWN', 'UP'], 'Dano': [], 'Miso': ['DOWN', 'UP']}
+22:27:40 stream windows: 17949 {'DOWN': 1324, 'FIST': 1417, 'OPEN': 1752, 'REST': 7605, 'THUMB_UP': 1333, 'UP': 1217, 'WAVE_LEFT': 1332, 'WAVE_RIGHT': 1969}
+22:28:18 50 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T12:56, 11-09T13:39, 11-11T15:48, 11-25T20:58, 11-25T21:26, 12-03T23:09, 12-04T00:30, 12-04T01:13, 12-04T16:30, 12-07T22:03
+22:28:18 held out (never trained on): -
+22:32:07 ML windows 159741, labels {'DOWN': 17212, 'FIST': 9565, 'OPEN': 12192, 'REST': 72453, 'THUMB_UP': 10081, 'UP': 15821, 'WAVE_LEFT': 6456, 'WAVE_RIGHT': 15961}, recordings 326, calibration affine
+22:32:07 who recorded what: {'DOWN': ['Dano'], 'FIST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'OPEN': ['Betka', 'Bruno', 'Dano', 'Miso'], 'REST': ['Betka', 'Bruno', 'Dano', 'Miso'], 'THUMB_UP': ['Betka', 'Bruno', 'Dano', 'Miso'], 'UP': ['Dano'], 'WAVE_LEFT': ['Betka', 'Bruno', 'Dano', 'Miso'], 'WAVE_RIGHT': ['Betka', 'Bruno', 'Dano', 'Miso']}
+22:32:07 [ROB_CONTROL_V5CALIBV3-ml] fitting ...
+22:52:19 [ROB_CONTROL_V5CALIBV3-ml] recording-grouped CV (optimistic): 94.8 %; recall DOWN 96%, FIST 92%, OPEN 93%, REST 96%, THUMB_UP 95%, UP 91%, WAVE_LEFT 96%, WAVE_RIGHT 95%
+23:11:45 [ROB_CONTROL_V5CALIBV3-ml] saved (39m37s)
+23:11:45 done
+23:11:54 ROB_CONTROL_V6V3IN: people Dano, Betka, Bruno, Miso; left out: Barbora, Michal, tomas
+23:11:55 V3 templates for 4 wearer(s), labels DOWN, FIST, OPEN, REST, THUMB_UP, UP, WAVE_LEFT, WAVE_RIGHT; filled: {'Betka': ['DOWN', 'THUMB_UP', 'UP'], 'Bruno': ['DOWN', 'UP'], 'Dano': [], 'Miso': ['DOWN', 'UP']}
+23:11:55 stream windows: 17948 {'DOWN': 1328, 'FIST': 1412, 'OPEN': 1754, 'REST': 7591, 'THUMB_UP': 1344, 'UP': 1223, 'WAVE_LEFT': 1328, 'WAVE_RIGHT': 1968}
+23:11:56 50 usable Dano sweeps; training on 12: 10-16T19:10, 10-22T00:06, 11-09T12:56, 11-09T13:39, 11-11T15:48, 11-25T20:58, 11-25T21:26, 12-03T23:09, 12-04T00:30, 12-04T01:13, 12-04T16:30, 12-07T22:03
+23:11:56 held out (never trained on): -
+23:11:56 [ROB_CONTROL_V6V3IN] fitting on the GPU, 150 epochs ...
+23:11:58 NN windows 159752, labels ['DOWN', 'FIST', 'OPEN', 'REST', 'THUMB_UP', 'UP', 'WAVE_LEFT', 'WAVE_RIGHT']
+23:11:58 V3 input: 16 template set(s) (one per wearer / sweep), 8 gestures, eps 1.5
+00:18:02 [ROB_CONTROL_V6V3IN] saved (66m05s)
+00:18:02 done

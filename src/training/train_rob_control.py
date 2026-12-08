@@ -589,9 +589,12 @@ def main(argv=None):
                                     for k, n in enumerate(V3_ML_PARTS)])
                 ml_cv.make_pipeline = v3_vote
             Fit, extras, _ = ml_cv.prepare_features(D, (), adapt_ml, 0)
-            ml_cv.make_pipeline = orig
-            cv = (None if args.no_cv
-                  else grouped_cv(Fit, D["y"], D["uid"], spec, D["labels"]))
+            ml_cv.make_pipeline = v3_vote if args.v3 else orig     # the CV builds the same vote
+            try:
+                cv = (None if args.no_cv
+                      else grouped_cv(Fit, D["y"], D["uid"], spec, D["labels"]))
+            finally:
+                ml_cv.make_pipeline = orig
             if cv:
                 log(f"[{eid}] recording-grouped CV (optimistic): "
                     f"{cv['window_acc'] * 100:.1f} %; recall "
