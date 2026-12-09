@@ -496,7 +496,32 @@ long each gesture was held. Giving a command yourself stops a running playback.
 
 ---
 
+## UNSURE
+
+Button **UNSURE: ON/OFF** (default OFF = behaviour as before, the choice is remembered). A layer over the model's
+probabilities, no retraining, same for ML and NN. When ON an answer is also *UNSURE* if the two best gestures are
+close (`UNSURE_MIN_MARGIN`, 0.30) or the answer is smeared over several (`UNSURE_MAX_ENTROPY`, 0.50), besides the
+existing "confidence below `MIN_CONFIDENCE`". UNSURE does nothing (the gate counts it like REST; in smooth mode the
+arm stops after `SMOOTH_GAP_S`) and is shown on its own: a grey cell in the colour strip and "counts as: UNSURE -
+reason". Both thresholds are in SETTINGS -> WHEN A GESTURE COUNTS. It is applied to the answer the gate sees (after
+the HMM), so with the HMM on it fires less often than on raw windows. Defaults come from recorded windows of V4W2 /
+V6V3IN (in-sample, per raw window): ~12 % of windows flagged, ~60 % of the wrong answers among them; the margin adds
+little beyond confidence, entropy is the independent part. Not yet tuned on live use - lower the thresholds if it
+trips on clean gestures. Test: `tests	est_unsure.py`.
+
 ## Smooth mode
+
+**SMOOTH swaps the "when a gesture counts" numbers** (since 2026-12-09). Steps keep the usual ones
+(confidence 0.7, 4 answers, hold 0.2 s, cooldown 0, same gesture again after 1.3 s, repeat 1.2 s). SMOOTH loads
+`SMOOTH_PROFILE` from `robot_config.py`: confidence 0.6, 3 answers, hold 0.1 s, cooldown 0, same gesture again
+0.5 s (only the gripper still fires), no repeat timer, `SMOOTH_GAP_S` 0.5 s. So the arm does not pause between
+gestures and stops only when the answer is REST or the model is not sure for longer than the gap. Edit either
+set in SETTINGS (the window says which mode it shows); APPLY + SAVE remembers your edits per mode, DEFAULTS puts
+the built-in numbers back, switching the button never loses an edit.
+
+**Calibration version per model.** MODELS has a "best calibration" column and CALIBRATE says which version the
+model in use gets the most out of: V3 (required) for `ROB_CONTROL_V6V3IN` and `ROB_CONTROL_V5CALIBV3-ml`, V2 for
+every other model (V3 would add nothing for them). For a V3 model the V3 choice is switched on and preselected.
 
 The **SMOOTH** button (the choice is remembered). Off: one step per confirmed gesture (repeated every
 `REPEAT_S` while held). On: the target moves **continuously while a gesture is active** (or a TEST button is

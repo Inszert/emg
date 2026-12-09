@@ -12,7 +12,7 @@ import numpy as np
 
 from arm import ArmModel
 from calibrator import Calibrator
-from engine import (Gate, StickyDecoder, ManualSource, MyoSource, ReplaySource, init_emg_app,
+from engine import (unsure_reason, Gate, StickyDecoder, ManualSource, MyoSource, ReplaySource, init_emg_app,
                     make_classifier)
 from recordings import RecordingStore
 from robot_link import RobotLink
@@ -71,6 +71,7 @@ class Controller:
         self.last = None                  # last classifier Result
         self.last_answer_t = 0.0
         self.effective = "REST"           # label after the confidence check
+        self.unsure = ""                  # why the last answer was UNSURE ("" = trusted / layer off)
         self.history = collections.deque(maxlen=int(rc.HISTORY_LENGTH))
         self.strip = collections.deque(maxlen=int(rc.STRIP_LENGTH))
         self.n_answers = 0
@@ -101,10 +102,21 @@ class Controller:
 
     def set_smooth(self, on: bool):
         self._smooth_end()
-        self.rc.SMOOTH_MODE = bool(on)
+        import robot_settings as RS
+        RS.snapshot_defaults(self.rc)
+        RS.switch_mode(self.rc, "smooth" if on else "step")   # the mode's own gate numbers
         self.gate.to_rest(time.perf_counter())
-        self._log_row("-", 0.0, "SMOOTH mode " + ("ON: the arm moves while a gesture is held"
-                                                  if on else "OFF: steps"))
+        self._log_row("-", 0.0, "SMOOTH mode " + (
+            f"ON: the arm moves while a gesture is held (confidence >= {self.rc.MIN_CONFIDENCE:g}, "
+            f"{self.rc.STABLE_PREDICTIONS} answers, gap {getattr(self.rc, 'SMOOTH_GAP_S', 0):g} s)"
+            if on else "OFF: steps"))
+
+    def set_unsure(self, on: bool):
+        self.rc.UNSURE_ENABLED = bool(on)
+        self.unsure = ""
+        self.gate.to_rest(time.perf_counter())
+        self._log_row("-", 0.0, "UNSURE " + ("ON: unclear answers do nothing and are shown as UNSURE"
+                                              if on else "OFF"))
 
     def _has_move(self, label):
         a = self.rc.GESTURE_ACTIONS.get(label) or {}
@@ -510,6 +522,24 @@ class Controller:
         return (self.rc.SOURCE == "myo" and self.source.connected
                 and (self.ready or bool(getattr(self.classifier, "needs_calibration", False))))
 
+    def recommended_calibration(self):
+        """(version, why) for the model(s) in use: the highest version any of them can use."""
+        from calibrator import recommended_version
+        try:
+            from emg_app import zoo
+            fam = self.rc.CLASSIFIER
+            ids = list(self.cfg.SELECTED_ML if fam == "ml" else self.cfg.SELECTED_NN)
+            ids = ids if getattr(self.cfg, "MODEL_SELECTION_ENABLED", False) else []
+            best = None
+            by = {e.id: e for e in zoo.list_entries()}
+            for i in ids:
+                if i in by:
+                    r = recommended_version(by[i].meta)
+                    best = r if best is None or r[0] > best[0] else best
+            return best or (2, "V2 (supervised, several holds)")
+        except Exception:
+            return 2, "V2 (supervised, several holds)"
+
     def toggle_calibration(self):
         c = self.calib
         if c.active:
@@ -576,14 +606,16 @@ class Controller:
             self.last, self.last_answer_t = res, now
             self.n_answers += 1
             self._rate_n += 1
-            self.effective = self.gate.feed(res.label, res.confidence, now,
-                                            res.labels)
-            self.strip.append((res.label, res.confidence, self.effective))
+            self.unsure = unsure_reason(res.probabilities, rc)
+            self.effective = self.gate.feed(res.label, 0.0 if self.unsure else res.confidence,
+                                            now, res.labels)
+            self.strip.append((res.label, res.confidence, "UNSURE" if self.unsure else self.effective))
             self._plog(res, now)
             self._on_stable(res)
         if self.last is not None and now - self.last_answer_t > rc.PREDICTION_TIMEOUT_S:
             self.gate.to_rest(now)
             self.effective = "REST"
+            self.unsure = ""
             self._on_stable(None)
 
         # SMOOTH mode: a held gesture (armband: the confirmed one; TEST button: while pressed)
@@ -646,7 +678,7 @@ class Controller:
             self._plog_fh.write(json.dumps({
                 "t": round(time.time(), 3), "family": res.family, "label": res.label,
                 "conf": round(float(res.confidence), 3), "stable": self.gate.stable,
-                "effective": self.effective, "enabled": self.enabled,
+                "effective": self.effective, "unsure": self.unsure, "enabled": self.enabled,
                 "probs": probs}) + "\n")
             self._plog_fh.flush()
         except OSError:

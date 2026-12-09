@@ -42,6 +42,23 @@ def base_label(key: str) -> str:
     return key.split("#", 1)[0]
 
 
+def recommended_version(meta):
+    """(version, why) - the calibration a zoo model gets the most out of, from its meta.json.
+
+    V3 = V2 + per-gesture templates. Only a model trained on them (`gru_v3` net, the 'v3' feature
+    family) can use the templates - for it V3 is REQUIRED; every other model works from the
+    rest / reference levels, so V2 is the best it can use (V3 would only add a step it ignores).
+    """
+    meta = meta or {}
+    tw = meta.get("trained_with") or {}
+    setup = meta.get("setup") or {}
+    if tw.get("input") == "v3_templates" or setup.get("feature_set") == "v3":
+        return 3, "needs the V3 templates (it will not run without them)"
+    if meta.get("family") == "ml":
+        return 2, "V2 also checks the fit against this model; V3 would add nothing"
+    return 2, "V2 (supervised, several holds); V3 would add nothing for this net"
+
+
 class Calibrator:
     def __init__(self, rc, cfg, source, classifier):
         self.rc, self.cfg = rc, cfg

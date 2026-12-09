@@ -48,12 +48,67 @@ FIELDS = [
     ("WHEN A GESTURE COUNTS", "CONFIRM_S", None, "Hold for at least", "float", 0.0, 5.0, 0.05, "s"),
     ("WHEN A GESTURE COUNTS", "COOLDOWN_S", None, "Cooldown after any action", "float", 0.0, 10.0, 0.1, "s"),
     ("WHEN A GESTURE COUNTS", "SAME_GESTURE_WAIT_S", None, "Same gesture again after", "float", 0.0, 20.0, 0.1, "s"),
+    ("WHEN A GESTURE COUNTS", "UNSURE_MIN_MARGIN", None, "UNSURE: best two gestures closer than", "float", 0.0, 0.9, 0.05, ""),
+    ("WHEN A GESTURE COUNTS", "UNSURE_MAX_ENTROPY", None, "UNSURE: answer smeared above (0-1)", "float", 0.1, 1.0, 0.05, ""),
     ("WHEN A GESTURE COUNTS", "REPEAT_S", None, "Repeat while held (0 = once)", "float", 0.0, 20.0, 0.1, "s"),
 ]
 STEP_KEYS = (("base_deg", "base", "deg", -90, 90), ("reach_mm", "reach", "mm", -150, 150),
              ("z_mm", "height", "mm", -150, 150))
 
 _DEFAULTS = None
+
+# -- per-mode profiles --------------------------------------------------------------
+# The SMOOTH button swaps these numbers (STEP values = robot_config.py's own constants,
+# SMOOTH values = robot_config.SMOOTH_PROFILE). What the user edits by hand is remembered per
+# mode in _OVERRIDES and wins over the profile default; DEFAULTS clears it.
+PROFILE_KEYS = ("MIN_CONFIDENCE", "STABLE_PREDICTIONS", "CONFIRM_S", "COOLDOWN_S",
+                "SAME_GESTURE_WAIT_S", "REPEAT_S", "SMOOTH_GAP_S")
+_OVERRIDES = {"step": {}, "smooth": {}}
+
+
+def mode_name(rc):
+    return "smooth" if getattr(rc, "SMOOTH_MODE", False) else "step"
+
+
+def _norm(v):
+    return 0.0 if v is None else v
+
+
+def mode_defaults(rc, mode):
+    """The profile's own numbers for a mode (before any manual edit)."""
+    base = {k: _norm((_DEFAULTS or {}).get(k, getattr(rc, k, 0.0))) for k in PROFILE_KEYS}
+    if mode == "smooth":
+        base.update({k: v for k, v in getattr(rc, "SMOOTH_PROFILE", {}).items() if k in base})
+    return base
+
+
+def _write_profile(rc, values):
+    for k, v in values.items():
+        if k == "REPEAT_S":
+            v = None if (v or 0) <= 0 else v
+        setattr(rc, k, v)
+
+
+def remember(rc, mode=None):
+    """Store what differs from the mode's profile as that mode's manual overrides."""
+    mode = mode or mode_name(rc)
+    d = mode_defaults(rc, mode)
+    cur = {k: _norm(getattr(rc, k, d[k])) for k in PROFILE_KEYS}
+    _OVERRIDES[mode] = {k: v for k, v in cur.items() if abs(float(v) - float(d[k])) > 1e-9}
+
+
+def load_profile(rc, mode):
+    """Put a mode's numbers (profile + manual overrides) into rc."""
+    vals = mode_defaults(rc, mode)
+    vals.update(_OVERRIDES.get(mode, {}))
+    _write_profile(rc, vals)
+
+
+def switch_mode(rc, new_mode):
+    """SMOOTH button: keep the current mode's hand edits, then load the other mode's numbers."""
+    remember(rc, mode_name(rc))
+    rc.SMOOTH_MODE = (new_mode == "smooth")
+    load_profile(rc, new_mode)
 
 
 def snapshot_defaults(rc):
@@ -63,6 +118,7 @@ def snapshot_defaults(rc):
         names = {f[1] for f in FIELDS} | {"GESTURE_ACTIONS"}
         _DEFAULTS = {n: copy.deepcopy(getattr(rc, n)) for n in names}
         _DEFAULTS["CALIBRATION_V3"] = bool(getattr(rc, "CALIBRATION_V3", False))
+        _DEFAULTS["UNSURE_ENABLED"] = bool(getattr(rc, "UNSURE_ENABLED", False))
     return _DEFAULTS
 
 
@@ -166,7 +222,9 @@ def current(rc):
 
 
 def reset_defaults(rc):
+    _OVERRIDES["step"].clear(); _OVERRIDES["smooth"].clear()
     rc.CALIBRATION_V3 = bool((_DEFAULTS or {}).get("CALIBRATION_V3", False))   # the switch's default
+    rc.UNSURE_ENABLED = bool((_DEFAULTS or {}).get("UNSURE_ENABLED", False))
     d = _DEFAULTS or {}
     for name, v in d.items():
         cur = getattr(rc, name)
@@ -174,10 +232,12 @@ def reset_defaults(rc):
             cur.clear(); cur.update(copy.deepcopy(v))   # in place
         else:
             setattr(rc, name, copy.deepcopy(v))
+    load_profile(rc, mode_name(rc))                 # the shown mode's own defaults
 
 
 # -- persistence ---------------------------------------------------------------
 def save(rc):
+    remember(rc)
     vals, steps = current(rc)
     out = {"fields": {json.dumps([n, list(s) if isinstance(s, tuple) else s]): v
                       for (n, s), v in vals.items()},
@@ -188,6 +248,9 @@ def save(rc):
         out["smooth"] = True
     if getattr(rc, "CALIBRATION_V3", False):              # default off is not stored
         out["calib_v3"] = True
+    if getattr(rc, "UNSURE_ENABLED", False):              # default off is not stored
+        out["unsure"] = True
+    out["profiles"] = {m: dict(v) for m, v in _OVERRIDES.items()}
     with open(PATH, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=1)
 
@@ -208,10 +271,20 @@ def load(rc):
         if data.get("decoder") in ("hmm", "legacy"):
             rc.DECODER = data["decoder"]
         rc.SMOOTH_MODE = bool(data.get("smooth", False))
+        rc.UNSURE_ENABLED = bool(data.get("unsure", False))
         if "calib_v3" in data:                             # absent = whatever robot_config.py says
             rc.CALIBRATION_V3 = bool(data["calib_v3"])
     except (OSError, ValueError, TypeError) as exc:
         return [f"robot_settings.json ignored: {exc}"]
     full = {(f[1], f[2]): get_value(rc, f[1], f[2]) for f in FIELDS}
     full.update(vals)
-    return apply(rc, full, steps)
+    notes = apply(rc, full, steps)
+    mode = mode_name(rc)
+    prof = data.get("profiles")
+    if isinstance(prof, dict):                         # new file: per-mode hand edits
+        for m in ("step", "smooth"):
+            _OVERRIDES[m] = {k: float(v) for k, v in (prof.get(m) or {}).items() if k in PROFILE_KEYS}
+    else:                                              # old file: the numbers belonged to STEP mode
+        remember(rc, "step") if mode == "step" else None
+    load_profile(rc, mode)
+    return notes

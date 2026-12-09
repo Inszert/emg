@@ -101,6 +101,17 @@ CONFIRM_S = 0.2            # ...AND it must stay above MIN_CONFIDENCE for at lea
                             # (seconds). Both rules apply: the longer one decides.
 PREDICTION_TIMEOUT_S = 2.0  # no fresh answer for this long -> REST (robot holds)
 
+# UNSURE (switch: UNSURE button / SETTINGS; default OFF = behaviour exactly as before). A layer over
+# the model's probabilities, no retraining: besides "confidence below MIN_CONFIDENCE" the answer is
+# UNSURE when the two best gestures are close (top1 - top2 < UNSURE_MIN_MARGIN) or the whole
+# distribution is smeared (normalised entropy > UNSURE_MAX_ENTROPY, 0 = certain, 1 = uniform).
+# UNSURE does nothing (like REST for the gate; smooth mode stops after SMOOTH_GAP_S) but is shown as
+# its own state. Defaults measured on recorded windows of V4W2 / V6V3IN (in-sample, per window):
+# about 12 % of windows flagged, ~60 % of the wrong answers among them.
+UNSURE_ENABLED = False
+UNSURE_MIN_MARGIN = 0.30
+UNSURE_MAX_ENTROPY = 0.50
+
 # =============================================================================
 # 4. WHAT EACH GESTURE DOES
 # =============================================================================
@@ -180,6 +191,26 @@ SIM_SPEED = {"base_deg_s": 70.0, "mm_s": 90.0}      # how fast the picture moves
 # continuously at SMOOTH_SPEED, changes direction WITHOUT stopping when another gesture follows,
 # and stops when the gestures end (or the TEST button is released). Gripper / suction / HOME still happen once per gesture.
 SMOOTH_MODE = False
+# What the SMOOTH button changes: the "WHEN A GESTURE COUNTS" numbers below are the STEP mode's
+# (the values above). Switching SMOOTH on swaps these in so the arm really does not pause
+# between gestures; switching it off brings the step values back. Both sets can be edited in
+# SETTINGS (APPLY + SAVE remembers them per mode); DEFAULTS puts back what is written here.
+#   - the arm stops only when the answer is REST or the model is not sure (confidence below
+#     MIN_CONFIDENCE) for longer than SMOOTH_GAP_S; a direct change to another gesture does
+#     not stop it,
+#   - no cooldown and no repeat timer (a held gesture moves continuously, it is never "fired"),
+#   - a faster start: fewer answers in a row and a shorter hold are needed.
+# SAME_GESTURE_WAIT_S only still matters for gripper / suction (they fire once per gesture);
+# 0.5 s keeps one flicker from toggling the gripper twice.
+SMOOTH_PROFILE = {
+    "MIN_CONFIDENCE": 0.6,
+    "STABLE_PREDICTIONS": 3,
+    "CONFIRM_S": 0.1,
+    "COOLDOWN_S": 0.0,
+    "SAME_GESTURE_WAIT_S": 0.5,
+    "REPEAT_S": 0.0,            # 0 = once (not used for the moving gestures in smooth mode)
+    "SMOOTH_GAP_S": 0.5,
+}
 SMOOTH_SPEED = {"base_deg_s": 25.0, "mm_s": 35.0}   # how fast the TARGET moves while held
 SMOOTH_MAX_LEAD_MM = 30.0       # real robot: the target never runs further than this ahead of
                                 # the arm's real position (so it stops soon after you let go)

@@ -103,7 +103,9 @@ class Strip(QWidget):
         p.setBrush(QColor("#262b34")); p.drawRect(self.rect())
         for i, (lab, conf, eff) in enumerate(self.items):
             c = colour(lab)
-            if conf < self.rc.MIN_CONFIDENCE:
+            if eff == "UNSURE":
+                c = QColor("#6b7280")              # grey: the model was not sure (UNSURE layer)
+            elif conf < self.rc.MIN_CONFIDENCE:
                 c.setAlpha(70)
             x = self.width() - (len(self.items) - i) * w
             p.setBrush(c)
@@ -278,6 +280,12 @@ class MainWindow(QWidget):
                                    "OFF: the arm moves in steps (one step per gesture).\n"
                                    "Speed: SETTINGS -> SMOOTH MODE. The choice is remembered.")
         self.btn_smooth.clicked.connect(self._toggle_smooth)
+        self.btn_unsure = QPushButton(); self.btn_unsure.setCheckable(True)
+        self.btn_unsure.setToolTip("UNSURE ON: an answer is also UNSURE when the two best gestures are close or the "
+                                   "model is smeared over several. UNSURE does nothing (like REST) and is shown as "
+                                   "its own state. OFF: only 'confidence below the minimum' counts as REST.\n"
+                                   "Thresholds: SETTINGS -> WHEN A GESTURE COUNTS. No retraining. The choice is remembered.")
+        self.btn_unsure.clicked.connect(self._toggle_unsure)
         self.btn_dec = QPushButton()
         self.btn_dec.setToolTip("DECODER: how the model's answers become 'the gesture now'.\n"
                                 "HMM (default) = sticky HMM filter, faster and fewer phantoms.\n"
@@ -317,7 +325,7 @@ class MainWindow(QWidget):
         bar.addWidget(self.btn_exit)
         root.addLayout(bar)
         bar2 = QHBoxLayout()
-        for b in (self.btn_settings, self.btn_models, self.btn_dec, self.btn_smooth,
+        for b in (self.btn_settings, self.btn_models, self.btn_dec, self.btn_smooth, self.btn_unsure,
                   self.btn_cal, self.btn_home, self.btn_clear):
             bar2.addWidget(b)
         bar2.addStretch(1)
@@ -673,6 +681,17 @@ class MainWindow(QWidget):
             RS.save(self.rc)
         except OSError:
             pass
+        d = getattr(self, "_dlg_settings", None)
+        if d is not None and d.isVisible():
+            d._reload()                         # the open SETTINGS window shows the new mode's numbers
+
+    def _toggle_unsure(self, on):
+        import robot_settings as RS
+        self.ctl.set_unsure(on)
+        try:
+            RS.save(self.rc)
+        except OSError:
+            pass
 
     def _toggle_actions(self, on):
         if self.ctl.set_enabled(on) is False:
@@ -760,7 +779,7 @@ class MainWindow(QWidget):
             self.bars.set(r.labels, r.probabilities, r.label)
         extra = getattr(c.source, "truth", None)
         self.lbl_count.setText(
-            f"counts as: {c.effective}   |   stable: {c.gate.stable}   |   "
+            f"counts as: {('UNSURE - ' + c.unsure) if c.unsure else c.effective}   |   stable: {c.gate.stable}   |   "
             f"cooldown {c.gate.cooldown_left(time.perf_counter()):.1f} s   |   "
             f"confirming {c.gate.confirming(time.perf_counter()):.2f}/{getattr(rc, 'CONFIRM_S', 0):g} s   |   "
             f"same-gesture wait {c.gate.wait_left(c.gate.stable, time.perf_counter()):.1f} s"
@@ -795,6 +814,11 @@ class MainWindow(QWidget):
         self.btn_smooth.setText("SMOOTH: ON" if c.smooth else "SMOOTH: OFF")
         self.btn_smooth.setStyleSheet("background:#166534;" if c.smooth else "")
         self.btn_smooth.blockSignals(False)
+        self.btn_unsure.blockSignals(True)
+        self.btn_unsure.setChecked(bool(getattr(rc, "UNSURE_ENABLED", False)))
+        self.btn_unsure.setText("UNSURE: ON" if rc.UNSURE_ENABLED else "UNSURE: OFF")
+        self.btn_unsure.setStyleSheet("background:#6b7280;" if rc.UNSURE_ENABLED else "")
+        self.btn_unsure.blockSignals(False)
         suc = getattr(rc, "END_EFFECTOR", "gripper") == "suction"
         self.btn_tool.setText("TOOL: SUCTION" if suc else "TOOL: GRIPPER")
         self.btn_tool.setEnabled(bool(c.sim_only))

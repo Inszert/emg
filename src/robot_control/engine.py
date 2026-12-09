@@ -428,6 +428,23 @@ def make_classifier(kind, rc, cfg):
 # -----------------------------------------------------------------------------
 #  Gate: "when does a recognised gesture count?"
 # -----------------------------------------------------------------------------
+def unsure_reason(probs, rc) -> str:
+    """"" when the answer can be trusted, else why not (UNSURE layer; see robot_config.UNSURE_*)."""
+    if not getattr(rc, "UNSURE_ENABLED", False) or not probs or len(probs) < 2:
+        return ""
+    p = np.asarray(probs, dtype=float)
+    s = np.sort(p)
+    margin = float(s[-1] - s[-2])
+    tot = float(p.sum()) or 1.0
+    q = p / tot
+    ent = float(-(q * np.log(q + 1e-12)).sum() / np.log(len(q)))
+    if margin < float(rc.UNSURE_MIN_MARGIN):
+        return f"top two gestures close (margin {margin:.2f} < {rc.UNSURE_MIN_MARGIN:g})"
+    if ent > float(rc.UNSURE_MAX_ENTROPY):
+        return f"answer smeared over gestures (entropy {ent:.2f} > {rc.UNSURE_MAX_ENTROPY:g})"
+    return ""
+
+
 class Gate:
     """
     low confidence -> REST;  a gesture counts once it has been answered

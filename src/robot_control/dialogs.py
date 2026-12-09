@@ -99,11 +99,12 @@ class CalibDialog(QDialog):
         self.ver.setToolTip("V1: as before. V2: every gesture REPS times, then ~20-35 s of "
                             "optimisation against the classifier in use (checked on held-out "
                             "holds; V1's numbers are saved instead if V2 is not better).")
-        self.ver.setMinimumHeight(40)
-        self.ver.setStyleSheet("QComboBox{background:#1d4ed8;color:#fff;font-size:15px;font-weight:bold;"
-                               "border:2px solid #60a5fa;border-radius:6px;padding:4px 10px;}"
+        self.ver.setMinimumHeight(34)
+        self.ver.setStyleSheet("QComboBox{background:#262b34;color:#e6e9ee;font-size:14px;"
+                               "border:1px solid #3a4150;border-radius:5px;padding:3px 10px;}"
+                               "QComboBox:hover{border-color:#6b7586;}"
                                "QComboBox QAbstractItemView{background:#1c2027;color:#e6e9ee;"
-                               "selection-background-color:#1d4ed8;}")
+                               "selection-background-color:#3a4150;}")
         vrow.addWidget(QLabel("CALIBRATION VERSION:"))
         self.reps = QSpinBox(); self.reps.setRange(ctl.calib.min_reps, ctl.calib.max_reps)
         self.reps.setValue(ctl.calib.reps)
@@ -119,12 +120,15 @@ class CalibDialog(QDialog):
                                    "QProgressBar::chunk{background:#3b82f6;}")
         lay.addLayout(vrow)
         self.v3_box = QCheckBox("enable calibration V3 (experimental: stores per-gesture templates; "
-                                "only a model trained with the 'v3' feature family uses them - none yet)")
+                                "only a model trained on them - V5CALIBV3 / V6V3IN - uses them)")
         self.v3_box.setChecked(ctl.calib.v3_enabled)
         self.v3_box.setToolTip("Off (default): this window is exactly V1/V2. On: a third choice, V3, "
                                "appears. Remembered for the next start with SETTINGS -> APPLY + SAVE.")
         self.v3_box.toggled.connect(self._v3_toggled)
         lay.addWidget(self.v3_box)
+        self.rec = QLabel(""); self.rec.setWordWrap(True)
+        lay.addWidget(self.rec)
+        self._recommend()
         lay.addWidget(self.opt_bar)
         for w in (self.title, self.alert, self.sub, self.big, self.bars,
                   QLabel("takes (double-click one to redo it):"), self.steps, self.msg):
@@ -139,6 +143,27 @@ class CalibDialog(QDialog):
         lay.addLayout(row)
         self.timer = QTimer(self); self.timer.timeout.connect(self.refresh)
         self.timer.start(60)
+
+    def _recommend(self):
+        """Say which version suits the model in use; preselect V3 when the model cannot run without it."""
+        c = self.ctl.calib
+        rec = getattr(self.ctl, "recommended_calibration", None)
+        ver, why = rec() if rec else (2, "V2 (supervised, several holds)")
+        if ver == 3 and not c.v3_enabled:
+            c.set_v3_enabled(True)                  # the model cannot run without V3: offer it
+            self.v3_box.blockSignals(True); self.v3_box.setChecked(True); self.v3_box.blockSignals(False)
+            if self.ver.findData(3) < 0:
+                self.ver.addItem(self.V3_TEXT, 3)
+        if ver == 3 and not c.takes and c.version != ver and self.ver.findData(ver) >= 0:
+            c.configure(version=ver)
+            self.ver.blockSignals(True)
+            self.ver.setCurrentIndex(self.ver.findData(ver))
+            self.ver.blockSignals(False)
+            self.reps.blockSignals(True)
+            self.reps.setRange(c.min_reps, c.max_reps); self.reps.setValue(c.reps)
+            self.reps.blockSignals(False)
+        self.rec.setText(f"recommended for the model in use: V{ver} - {why}")
+        self.rec.setStyleSheet("color:" + ("#fbbf24" if ver == 3 else "#9aa4b2") + ";")
 
     def _v3_toggled(self, on):
         """Show / hide the V3 choice. Hiding it while chosen falls back to V2."""
@@ -269,7 +294,7 @@ class CalibDialog(QDialog):
 # =============================================================================
 class ModelsDialog(QDialog):
     COLS = ["use", "type", "model", "window acc", "macro F1", "vote acc",
-            "on {w} (never saw)", "trained on", "calib / adapt", "ms", "size"]
+            "on {w} (never saw)", "trained on", "calib / adapt", "best calibration", "ms", "size"]
 
     def __init__(self, ctl, parent=None):
         super().__init__(parent)
@@ -308,6 +333,12 @@ class ModelsDialog(QDialog):
         self.reload()
         self.watch = QTimer(self); self.watch.timeout.connect(self._watch)
         self.watch.start(3000)
+
+    @staticmethod
+    def _calib_text(e):
+        from calibrator import recommended_version
+        ver, _why = recommended_version(dict(e.meta, family=e.family))
+        return f"V{ver} (required)" if ver == 3 else f"V{ver}"
 
     # -- list ------------------------------------------------------------
     @staticmethod
@@ -365,6 +396,7 @@ class ModelsDialog(QDialog):
             vals = [e.family.upper(), e.name, pct(e.window_acc), pct(e.macro_f1),
                     pct(sc.get("vote_acc")), pct(on_w), trained,
                     f"{tw.get('calibration', '-')} / adapt {'yes' if tw.get('adapt') else 'no'}",
+                    self._calib_text(e),
                     "" if e.meta.get("latency_ms") is None else f"{e.meta['latency_ms']:.0f}",
                     zoo.human_size(e.size_bytes) if e.size_bytes is not None else ""]
             for c, v in enumerate(vals, start=1):
@@ -481,6 +513,8 @@ class SettingsDialog(QDialog):
             "remembered for the next start with APPLY + SAVE. The target limits can only be "
             "set inside what the helper and the Magician allow; anything outside is "
             "corrected and listed below."))
+        self.mode_note = self._muted("")
+        outer.addWidget(self.mode_note)
         body = QWidget(); lay = QVBoxLayout(body)
         self.spin = {}
         groups = {}
@@ -535,6 +569,17 @@ class SettingsDialog(QDialog):
         outer.addLayout(row)
         self.spin[("BRIDGE_SPEED_PERCENT", None)].valueChanged.connect(self._speed_hint)
         self._speed_hint()
+        self._mode_text()
+
+    def _mode_text(self):
+        sm = bool(getattr(self.rc, "SMOOTH_MODE", False))
+        self.mode_note.setText(
+            ("MODE: SMOOTH - the 'when a gesture counts' numbers below are SMOOTH's own "
+             "(no pauses between gestures; stops on REST / not sure). " if sm else
+             "MODE: STEPS - the 'when a gesture counts' numbers below are the step mode's. ")
+            + "The SMOOTH button swaps them; edit either set here, APPLY + SAVE keeps it per mode; "
+              "DEFAULTS restores the built-in numbers.")
+        self.mode_note.setStyleSheet("color:" + ("#86efac" if sm else MUTED) + ";")
 
     @staticmethod
     def _muted(text):
@@ -594,6 +639,7 @@ class SettingsDialog(QDialog):
         self.msg.setText("Back to the values in robot_config.py (not saved until APPLY + SAVE).")
 
     def _reload(self):
+        self._mode_text()
         self.v3_box.setChecked(bool(getattr(self.rc, "CALIBRATION_V3", False)))
         for (name, sub), w in self.spin.items():
             w.setValue(self.RS.get_value(self.rc, name, sub))
